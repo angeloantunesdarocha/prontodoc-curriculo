@@ -438,6 +438,8 @@ test("Gemini usa apenas a chave de prévia, sem alternar de provedor", async () 
       });
     assert.equal((await (await availability()).json()).google, true);
     assert.equal((await (await trial(req())).json()).feedback, "Claro");
+    globalThis.fetch = async () => Response.json({}, { status: 429 });
+    assert.equal((await (await trial(req())).json()).reason, "gateway_429");
     process.env.VERCEL_ENV = "production";
     assert.equal((await trial(req())).status, 404);
     assert.equal(calls, 1);
