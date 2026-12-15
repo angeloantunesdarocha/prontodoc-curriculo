@@ -42,6 +42,7 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section>
+        <p>Na prévia, o teste opcional com NVIDIA Nemotron Free envia perguntas e respostas em texto pelo Vercel AI Gateway. O provedor pode reter esses textos para melhorar o modelo. Use somente informações fictícias. A avaliação local continua disponível sem ativar esse recurso.</p>
         <h2>Microfone, voz e fotografia</h2>
         <p>
           O navegador solicita permissão antes de acessar microfone ou câmera. A

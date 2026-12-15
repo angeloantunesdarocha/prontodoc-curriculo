@@ -611,7 +611,8 @@ export default function InterviewSimulator() {
                     />{" "}
                     Ativar revisão por IA nesta entrevista. Autorizo o envio de
                     cada pergunta e resposta em texto à Vercel e ao provedor do
-                    modelo. Use exemplos fictícios, sem dados pessoais.
+                    modelo. O provedor pode guardar esses textos para melhorar a
+                    IA. Use apenas exemplos fictícios, sem dados pessoais.
                   </label>
                 ) : (
                   <p>
