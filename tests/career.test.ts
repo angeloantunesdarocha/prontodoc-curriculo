@@ -704,6 +704,36 @@ Diferenciais:
     skills:
       "Organização, comunicação, liderança, trabalho em equipe, resolução de problemas e domínio do pacote Office.",
   };
+  // Cenário observado na prévia com arquivamento explícito.
+  const explicit = compare(ad, {
+    ...carlos,
+    experience: carlos.experience.replace(
+      "Organização de documentos e arquivos.",
+      "Organização e arquivamento de documentos físicos e digitais.",
+    ),
+  });
+  assert.deepEqual(
+    [
+      explicit.score,
+      explicit.matched.length,
+      explicit.items.length,
+      explicit.points,
+      explicit.total,
+    ],
+    [66, 13, 21, 31, 47],
+  );
+  assert.deepEqual(
+    [0, 1, 2].map(
+      (g) => explicit.items.filter((i) => i.group === g && i.proof).length,
+    ),
+    [5, 8, 0],
+  );
+  assert.deepEqual(explicit.partial, ["Relatórios gerenciais"]);
+  assert.deepEqual(
+    [explicit.missing.length, explicit.potentialPoints, explicit.potential],
+    [7, 33, 70],
+  );
+  // Controle com organização de documentos sem arquivamento explícito.
   const analysis = compare(ad, carlos);
   assert.deepEqual(
     [analysis.score, analysis.points, analysis.total],
@@ -768,5 +798,43 @@ test("Vaga ignora negações, respeita níveis, seções e repetições", () => 
       "skills",
     ),
     "comunicação, Excel",
+  );
+});
+
+test("Vaga separa potencial e pontuação, sem adicionar competências", () => {
+  const ad =
+    "Requisitos: Excel avançado\nResponsabilidades: Relatórios gerenciais\nDiferenciais: SAP";
+  const data = {
+    ...cv,
+    skills: "Comunicação, Excel básico",
+    experience: "Relatórios financeiros",
+  };
+  const a = compare(ad, data);
+  assert.deepEqual(
+    [a.score, a.potential, a.points, a.potentialPoints],
+    [0, 83, 0, 5],
+  );
+  assert.deepEqual(a.missing, ["SAP"]);
+  assert.equal(a.prioritize(data.skills, "skills"), data.skills);
+  const b = compare(ad, {
+    ...data,
+    experience: "Relatórios financeiros e relatórios gerenciais",
+  });
+  assert.equal(b.score, 33);
+  assert.equal(b.partial.length, 1);
+  assert.equal(b.potential, 83);
+  assert.equal(
+    compare(ad, {
+      ...cv,
+      skills: "Sem Excel",
+      experience: "Não produzi relatórios financeiros",
+    }).potential,
+    0,
+  );
+  assert.equal(compare("", cv).potential, 0);
+  assert.equal(
+    compare("Excel avançado", { ...cv, skills: "Excel avançado" }).partial
+      .length,
+    0,
   );
 });

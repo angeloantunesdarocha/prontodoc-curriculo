@@ -1396,27 +1396,63 @@ export default function Home() {
                     {jobAnalysis.total ? (
                       <>
                         <strong>
-                          {jobAnalysis.score}% de cobertura estimada
+                          {jobAnalysis.score}% de cobertura confirmada
                         </strong>
                         <div className="score-track">
                           <span style={{ width: jobAnalysis.score + "%" }} />
                         </div>
                         <p>
                           {jobAnalysis.matched.length} de{" "}
-                          {jobAnalysis.items.length} critérios identificados no
+                          {jobAnalysis.items.length} critérios encontrados no
                           currículo · {jobAnalysis.points} de{" "}
                           {jobAnalysis.total} pontos.
                         </p>
+                        <div style={{ display: "grid", gap: 6, fontSize: 14 }}>
+                          <span style={{ color: "#10634c" }}>
+                            Encontrados · {jobAnalysis.matched.length}
+                          </span>
+                          <span style={{ color: "#874509" }}>
+                            Correspondências parciais ·{" "}
+                            {jobAnalysis.partial.length}
+                          </span>
+                          <span style={{ color: "#475569" }}>
+                            Não identificados · {jobAnalysis.missing.length}
+                          </span>
+                        </div>
+                        {jobAnalysis.partial.length > 0 && (
+                          <div
+                            style={{
+                              background: "#fff7e5",
+                              borderLeft: "3px solid #ad6700",
+                              padding: 12,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <strong style={{ color: "#734000" }}>
+                              Potencial após confirmação ·{" "}
+                              {jobAnalysis.potential}%
+                            </strong>
+                            <p>
+                              {jobAnalysis.potentialPoints} de{" "}
+                              {jobAnalysis.total} pontos se você puder comprovar
+                              todos os itens parciais. Eles ainda não somam
+                              pontos.
+                            </p>
+                          </div>
+                        )}
                         <details>
                           <summary>Como calculamos</summary>
                           <p>
                             Cada requisito vale {weights[0]} pontos, cada
                             responsabilidade vale {weights[1]} e cada
-                            diferencial vale {weights[2]}. Comparamos expressões
-                            do anúncio com seus dados neste dispositivo. A
-                            estimativa considera apenas os critérios
-                            reconhecidos e não prevê contratação. Confira
-                            níveis, datas e experiências no anúncio original.
+                            diferencial vale {weights[2]}. Só os itens
+                            encontrados pontuam. O potencial simula o valor
+                            integral dos parciais caso todos sejam comprovados.
+                            Comparamos expressões do anúncio com seus dados
+                            neste dispositivo. A estimativa considera apenas os
+                            critérios reconhecidos e não prevê contratação.
+                            Confira níveis, datas e experiências no anúncio
+                            original.
                           </p>
                         </details>
                         {groups.map((title, index) => {
@@ -1457,9 +1493,22 @@ export default function Home() {
                                       </summary>
                                       <p>{i.proof}</p>
                                     </details>
+                                  ) : i.related ? (
+                                    <details>
+                                      <summary
+                                        style={{
+                                          color: "#874509",
+                                          cursor: "pointer",
+                                        }}
+                                      >
+                                        Correspondência parcial · {i.label}
+                                      </summary>
+                                      <p>{i.related}</p>
+                                      <p>{i.hint}</p>
+                                    </details>
                                   ) : (
-                                    <span style={{ color: "#874509" }}>
-                                      A confirmar · {i.label}
+                                    <span style={{ color: "#475569" }}>
+                                      Não identificado · {i.label}
                                     </span>
                                   )}
                                 </div>
@@ -1468,10 +1517,10 @@ export default function Home() {
                           );
                         })}
                         <p>
-                          Toque em “Encontrado” para conferir a fonte. Se algo
-                          estiver a confirmar, inclua no editor apenas o que
-                          você realmente possui. A adaptação só muda a ordem dos
-                          cursos e habilidades.
+                          Toque em um item encontrado ou parcial para conferir o
+                          trecho. Edite apenas informações verdadeiras no
+                          currículo para recalcular a cobertura. A adaptação só
+                          muda a ordem dos cursos e habilidades.
                         </p>
                       </>
                     ) : (

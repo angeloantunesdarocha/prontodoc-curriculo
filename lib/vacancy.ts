@@ -39,7 +39,7 @@ const catalog: Rule[] = [
     "Elaboração de planilhas",
     /\b(?:elaboracao|criacao|elaborei|criei|elaborar) (?:de )?planilhas\b/,
   ],
-  ["Relatórios gerenciais", /\brelatorios? gerenciais\b/],
+  ["Relatórios gerenciais", /\brelatorios? (?:gerencial|gerenciais)\b/],
   [
     "Apoio ao departamento financeiro",
     /\b(?:apoio|suporte|auxilio) (?:ao |a )?(?:departamento |setor |area )?financeir[oa]\b/,
@@ -214,6 +214,43 @@ function tenure(label: string, experience: string) {
 }
 const negative =
   /\b(nao|sem|nunca|nenhum|desconheco|pretendo|quero aprender|desejo aprender|interesse em)\b/;
+// Only explicit relationships qualify for review. Never use these as proof.
+function relatedRule(label: string): [RegExp, string] | undefined {
+  const term = label.match(/^(Excel|Inglês|Espanhol|Francês) /)?.[1];
+  if (term)
+    return [
+      new RegExp("\\b" + normalize(term) + "\\b"),
+      "Confira se o nível mencionado atende ao pedido. Detalhe o nível real no currículo.",
+    ];
+  switch (label) {
+    case "Relatórios gerenciais":
+      return [
+        /\brelatorios? (?:financeiros?|operacionais|de vendas|de desempenho)\b/,
+        "O tipo de relatório é diferente. Se também elaborou relatórios gerenciais, descreva essa atividade na experiência.",
+      ];
+    case "Arquivamento de documentos":
+      return [
+        /\borganizacao de documentos e arquivos\b/,
+        "Organizar arquivos pode envolver arquivamento. Especifique essa tarefa apenas se a realizou.",
+      ];
+    case "Emissão de notas fiscais":
+      return [
+        /\b(?:conferencia|lancamento) de notas fiscais\b/,
+        "Confira se sua atuação também incluía emitir notas fiscais.",
+      ];
+    case "Atendimento telefônico":
+    case "Atendimento presencial":
+      return [
+        /\batendimento (?:ao cliente|ao publico|a clientes)\b/,
+        "O canal de atendimento precisa ser confirmado. Informe os canais que realmente utilizou.",
+      ];
+    case "Sistemas ERP":
+      return [
+        /\b(?:sap|totvs|protheus)\b/,
+        "Confira se o sistema e o módulo usados eram de gestão empresarial (ERP).",
+      ];
+  }
+}
 export function compare(job: string, r: Resume) {
   const evidence = [
     r.experience,
@@ -230,7 +267,14 @@ export function compare(job: string, r: Resume) {
     .filter((e) => e.key && !negative.test(e.key));
   const map = new Map<
     string,
-    { label: string; group: number; proof: string; test: RegExp }
+    {
+      label: string;
+      group: number;
+      proof: string;
+      related: string;
+      hint: string;
+      test: RegExp;
+    }
   >();
   let section = 0;
   const manual = new Set<string>();
@@ -291,7 +335,18 @@ export function compare(job: string, r: Resume) {
         tenure(label, r.experience) ||
         evidence.find((e) => test.test(e.key))?.raw ||
         "";
-      map.set(label, { label, group, proof, test });
+      const rule = proof ? undefined : relatedRule(label);
+      const related = rule
+        ? evidence.find((e) => rule[0].test(e.key))?.raw || ""
+        : "";
+      map.set(label, {
+        label,
+        group,
+        proof,
+        test,
+        related,
+        hint: related && rule ? rule[1] : "",
+      });
     }
   }
   const items = Array.from(map.values()).sort((a, b) => a.group - b.group);
@@ -300,7 +355,15 @@ export function compare(job: string, r: Resume) {
     (sum, i) => sum + (i.proof ? weights[i.group] : 0),
     0,
   );
+  const partial = items.filter((i) => i.related);
+  const potentialPoints = partial.reduce(
+    (sum, i) => sum + weights[i.group],
+    points,
+  );
   return {
+    partial: partial.map((i) => i.label),
+    potentialPoints,
+    potential: total ? Math.round((100 * potentialPoints) / total) : 0,
     prioritize: (text: string, kind: "courses" | "skills") => {
       // Keep negations and multi-line qualifications together.
       if (negative.test(normalize(text)) || !items.some((i) => i.proof))
@@ -328,6 +391,6 @@ export function compare(job: string, r: Resume) {
     manual: [...manual],
     score: total ? Math.round((100 * points) / total) : 0,
     matched: items.filter((i) => i.proof).map((i) => i.label),
-    missing: items.filter((i) => !i.proof).map((i) => i.label),
+    missing: items.filter((i) => !i.proof && !i.related).map((i) => i.label),
   };
 }
