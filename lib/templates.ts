@@ -94,3 +94,14 @@ export function cvFilename(name: string, lang: number) {
     (stem || "ProntoDoc") + "_" + ["Curriculo", "Resume", "CV"][lang] + ".pdf"
   );
 }
+export function licenseCategory(value: string) {
+  const match = value
+    .trim()
+    .match(/^(?:(?:cnh|categoria|cat\.?)[\s:·-]*)*(A[BCDE]?|[BCDE]|ACC)$/i);
+  return match ? match[1].toUpperCase() : value.trim();
+}
+export function skillLabel(value: string) {
+  return /^[a-zà-ÿ]/.test(value) && !/[A-Z]/.test(value.split(/\s/)[0])
+    ? value[0].toUpperCase() + value.slice(1)
+    : value;
+}

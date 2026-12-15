@@ -1,4 +1,10 @@
-import { extraLabels, modelExtras, type Extra } from "../lib/templates";
+import {
+  licenseCategory,
+  skillLabel,
+  extraLabels,
+  modelExtras,
+  type Extra,
+} from "../lib/templates";
 import { headings, models, sections, type Resume } from "../lib/career";
 export async function readFile(file: File) {
   if (file.size > 5e6) throw Error("O limite é 5 MB.");
@@ -297,17 +303,36 @@ export async function resumePDF(
   if (intl) insert("skills", "languages");
   fields.push(...extras.filter((k) => !fields.includes(k)));
   const labels = { ...headings, ...extraLabels };
+  const profiles = ["github", "linkedin", "portfolio", "lattes"] as const;
+  const combined = academic
+    ? profiles
+        .filter((k) => r[k]?.trim())
+        .map((k) => extraLabels[k][lang] + " · " + r[k]?.trim())
+        .join("\n")
+    : "";
+  if (combined) fields.push("links");
   function measure(pt: number, leading: number, gap: number) {
     const rows: Row[] = [];
     for (const key of fields) {
-      const value = r[key];
+      if (combined && profiles.some((k) => k === key)) continue;
+      const value = combined && key === "links" ? combined : r[key];
       if (typeof value !== "string" || !value.trim()) continue;
-      const title = labels[key][lang];
+      const title =
+        combined && key === "links"
+          ? [
+              "Perfis profissionais",
+              "Professional profiles",
+              "Perfiles profesionales",
+            ][lang]
+          : labels[key][lang];
       const badge = ops && top.includes(key as Extra);
       const titlePt = intl ? 10 : academic ? pt + 3 : ats ? pt + 1 : pt + 1.5;
       const label = exec || intl || ops ? title.toUpperCase() : title;
       if (badge) {
-        const text = title + " · " + value.trim();
+        const text =
+          key === "license"
+            ? title + " " + licenseCategory(value)
+            : title + " · " + value.trim();
         for (const line of lines(text, pt, true, maxWidth - 10))
           rows.push({
             text: line,
@@ -336,7 +361,7 @@ export async function resumePDF(
         let x = 0;
         for (const skill of value
           .split(/[,;\n\r]+/)
-          .map((t) => t.trim())
+          .map((t) => skillLabel(t.trim()))
           .filter(Boolean)) {
           for (const t of lines(skill, tagPt, true, maxWidth - 8)) {
             const w = doc.getTextWidth(t) + 7;
@@ -408,6 +433,7 @@ export async function resumePDF(
     return rows;
   }
   let rows: Row[] = [];
+  let after = 8;
   for (const [pt, leading, gap] of [
     [13, 0.57, 11],
     [12.5, 0.54, 9],
@@ -415,9 +441,17 @@ export async function resumePDF(
     [11.5, 0.48, 6],
     [11, 0.46, 5],
     [10.5, 0.44, 4.5],
+    [10.5, 0.425, 3.7],
+    [10.5, 0.415, 3.2],
   ]) {
     rows = measure(pt, leading, gap);
+    after = 8;
+    if (gap < 4.5 && !intl) {
+      after = gap === 3.7 ? 6 : 5.6;
+      for (const row of rows) if (row.title) row.h -= 8 - after;
+    }
     const endY = y + rows.reduce((s, v) => s + v.h, 0);
+
     if (endY <= 277) {
       const headings = rows.filter((v) => v.title);
       const more = Math.min(
@@ -428,19 +462,46 @@ export async function resumePDF(
       break;
     }
   }
+  // Keep full sections together when a second page is unavoidable.
+  const height = (list: Row[]) => list.reduce((sum, row) => sum + row.h, 0);
+  let split = -1;
+  if (y + height(rows) > 277) {
+    after = 8;
+    rows = measure(11, 0.46, 5);
+    const total = height(rows);
+    let best = Infinity,
+      used = 0;
+    if (total + y <= 536)
+      rows.forEach((row, i) => {
+        const first = y + used,
+          last = 18 + total - used;
+        const score = Math.abs(first - last) + (row.title ? 0 : 42);
+        if (
+          i > 0 &&
+          !rows[i - 1].keep &&
+          first <= 277 &&
+          last <= 277 &&
+          score < best
+        ) {
+          split = i;
+          best = score;
+        }
+        used += row.h;
+      });
+  }
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     let need = row.h;
     for (let j = i; rows[j]?.keep && rows[j + 1] && j < i + 3; j++)
       need += rows[j + 1].h;
-    if (y + need > 277) {
+    if (i === split || y + need > 277) {
       doc.addPage();
       y = 18;
       if (!row.title && !row.tags && !row.text) continue;
     }
     let x = bodyLeft;
     if (row.title) {
-      y += row.h - (intl ? 0 : 8);
+      y += row.h - (intl ? 0 : after);
       doc.setDrawColor(color).setFillColor(color);
       if (classic) doc.setLineWidth(0.32).line(left, y - 6, right, y - 6);
       if (exec || academic) {
@@ -487,7 +548,7 @@ export async function resumePDF(
       font(row.size, row.bold, row.serif)
         .setTextColor(row.ink || ink)
         .text(row.text, x, y);
-    y += row.title ? (intl ? 0 : 8) : row.h;
+    y += row.title ? (intl ? 0 : after) : row.h;
   }
   const count = doc.getNumberOfPages();
   for (let page = 1; page <= count; page++) {

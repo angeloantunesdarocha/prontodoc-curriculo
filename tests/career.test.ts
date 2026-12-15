@@ -564,7 +564,7 @@ test("PDF A4 mantém os três cursos em linhas distintas e pagina experiências 
     }
   }
 });
-import { cvFilename } from "../lib/templates";
+import { cvFilename, licenseCategory, skillLabel } from "../lib/templates";
 test("Oito layouts, texto extraível e rodapé por idioma", async () => {
   assert.equal(cvFilename("João Sá", 0), "Joao_Sa_Curriculo.pdf");
   for (let m = 0; m < 8; m++)
@@ -593,9 +593,70 @@ test("Oito layouts, texto extraível e rodapé por idioma", async () => {
           ),
         );
         assert.ok(text.includes("Python") && text.includes("GitHub"));
-        assert.equal(text.includes("CNH D"), m === 4);
+        assert.equal(
+          text.includes(
+            [
+              "CNH · Categoria D",
+              "Driving licence class D",
+              "Permiso de conducir D",
+            ][l],
+          ),
+          m === 4,
+        );
       } finally {
         await pdf.cleanup();
       }
     }
+});
+test("CNH antiga e nomes técnicos nas etiquetas", () => {
+  for (const c of ["D", "Categoria D", "CNH D", "CNH · Categoria D"])
+    assert.equal(licenseCategory(c), "D");
+  assert.equal(licenseCategory("ab"), "AB");
+  for (const s of ["HTML", "GitHub", "JavaScript", "Power BI", "iOS"])
+    assert.equal(skillLabel(s), s);
+  assert.equal(skillLabel("comunicação"), "Comunicação");
+});
+test("Perfis permanecem na primeira página no ATS e no Acadêmico compactos", async () => {
+  for (const model of [5, 6]) {
+    const file = await resumePDF(
+      {
+        ...cv,
+        objective: "Objetivo\n".repeat(3),
+        skills: "Python, HTML, GitHub",
+        education: "Formação\n".repeat(5),
+        courses: "Curso\n".repeat(5),
+        experience: model === 6 ? "Atividade\n".repeat(13) : "",
+        certificates: "Python\nSQL",
+        languages: "Português\nInglês",
+        links: "github.com/exemplo\nlinkedin.com/in/exemplo",
+        projects: "Projeto\n".repeat(5),
+        research: "Pesquisa\nDescrição",
+        publications: "Artigo",
+        tutoring: "Monitoria",
+        github: "github.com/exemplo",
+        linkedin: "linkedin.com/in/exemplo",
+        portfolio: "example.com",
+        lattes: "lattes.cnpq.br/0000",
+      },
+      model,
+      0,
+      true,
+      "",
+      38,
+      "center",
+      { offsetX: 0, offsetY: 0, breakAfter: 0 },
+    );
+    const pdf = await getDocumentProxy(
+      new Uint8Array(await file.arrayBuffer()),
+    );
+    try {
+      assert.equal(pdf.numPages, 1);
+      const text = (await (await pdf.getPage(1)).getTextContent()).items
+        .map((i) => ("str" in i ? i.str : ""))
+        .join(" ");
+      assert.match(text, /github\.com\/exemplo.*linkedin\.com\/in\/exemplo/);
+    } finally {
+      await pdf.cleanup();
+    }
+  }
 });

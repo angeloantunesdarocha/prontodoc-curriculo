@@ -12,7 +12,12 @@ import {
 import { Landing, Prices, Review } from "./Career";
 import Workspace from "./Workspace";
 import { compare, models, type Resume } from "../lib/career";
-import { extraLabels, modelExtras, cvFilename } from "../lib/templates";
+import {
+  licenseCategory,
+  extraLabels,
+  modelExtras,
+  cvFilename,
+} from "../lib/templates";
 import { resumePDF } from "./files";
 type NameAlignment = "left" | "center" | "right";
 
@@ -1234,11 +1239,41 @@ export default function Home() {
                 {modelExtras[model].map((k) => (
                   <label key={k}>
                     {extraLabels[k][0]}
-                    <textarea
-                      rows={2}
-                      value={resume[k] ?? ""}
-                      onChange={(e) => update(k, e.target.value)}
-                    />
+                    {k === "license" ? (
+                      <select
+                        value={licenseCategory(resume.license ?? "")}
+                        onChange={(e) => update(k, e.target.value)}
+                      >
+                        <option value="">Não informar</option>
+                        {Array.from(
+                          new Set([
+                            "A",
+                            "B",
+                            "C",
+                            "D",
+                            "E",
+                            "AB",
+                            "AC",
+                            "AD",
+                            "AE",
+                            "ACC",
+                            licenseCategory(resume.license ?? ""),
+                          ]),
+                        )
+                          .filter(Boolean)
+                          .map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                      </select>
+                    ) : (
+                      <textarea
+                        rows={2}
+                        value={resume[k] ?? ""}
+                        onChange={(e) => update(k, e.target.value)}
+                      />
+                    )}
                   </label>
                 ))}
               </details>
