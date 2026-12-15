@@ -1,30 +1,29 @@
 const model = "nvidia/nemotron-3.5-lightning-free";
 const gateway = "https://ai-gateway.vercel.sh/v1";
 const requests = new Map<string, number[]>();
-const fail = (status: number) =>
-  Response.json(
-    {
-      error:
-        "A revisão gratuita está indisponível. Nenhuma alternativa paga será usada.",
-    },
-    { status },
+function fail(status: number, reason = "request") {
+  console.warn("coach.trial", status, reason);
+  return Response.json(
+    { reason },
+    { status, headers: { "Cache-Control": "no-store" } },
   );
+}
 export const maxDuration = 45;
 export async function POST(req: Request) {
   if (process.env.VERCEL_ENV !== "preview") return fail(404);
   const token = oidc(req);
-  if (!token) return fail(503);
+  if (!token) return fail(503, "authentication");
   if (
     req.headers.get("origin") !== new URL(req.url).origin ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
-    return fail(403);
+    return fail(403, "origin");
   const now = Date.now();
   const client = req.headers.get("x-vercel-forwarded-for") || "shared";
   for (const [key, times] of requests)
     if ((times.at(-1) ?? 0) < now - 3600000) requests.delete(key);
   const hits = (requests.get(client) || []).filter((t) => t > now - 3600000);
-  if (hits.length >= 9 || requests.size > 4000) return fail(429);
+  if (hits.length >= 9 || requests.size > 4000) return fail(429, "limit");
   try {
     const raw = await req.text();
     if (raw.length > 3200) return fail(413);
@@ -40,7 +39,7 @@ export async function POST(req: Request) {
     )
       return fail(400);
     requests.set(client, [...hits, now]);
-    if (!(await isFree())) return fail(503);
+    if (!(await isFree())) return fail(503, "catalog");
     const response = await fetch(gateway + "/chat/completions", {
       method: "POST",
       headers: {
@@ -51,8 +50,25 @@ export async function POST(req: Request) {
       signal: AbortSignal.timeout(33000),
       body: JSON.stringify({
         model,
-        max_tokens: 1500,
-        response_format: { type: "json_object" },
+        max_tokens: 1200,
+        reasoning_effort: "none",
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "revisao",
+            strict: true,
+            schema: {
+              type: "object",
+              properties: {
+                feedback: { type: "string" },
+                exemplo: { type: "string" },
+                pergunta: { type: "string" },
+              },
+              required: ["feedback", "exemplo", "pergunta"],
+              additionalProperties: false,
+            },
+          },
+        },
         messages: [
           {
             role: "system",
@@ -63,16 +79,29 @@ export async function POST(req: Request) {
         ],
       }),
     });
-    if (!response.ok) return fail(503);
-    const result = JSON.parse(
-      (await response.json()).choices[0].message.content,
-    );
+    if (!response.ok) return fail(503, "gateway_" + response.status);
+    const choice = (await response.json()).choices?.[0];
+    if (choice?.finish_reason === "length") return fail(502, "length");
+    const content = choice?.message?.content;
+    if (typeof content !== "string") return fail(502, "empty");
+    let result;
+    try {
+      result = JSON.parse(
+        content
+          .trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/, ""),
+      );
+    } catch {
+      return fail(502, "format");
+    }
     if (
+      !result ||
       ![result.feedback, result.exemplo, result.pergunta].every(
         (x) => typeof x === "string" && x.trim() && x.length <= 800,
       )
     )
-      return fail(502);
+      return fail(502, "format");
     return Response.json(
       {
         feedback: result.feedback,
@@ -81,8 +110,13 @@ export async function POST(req: Request) {
       },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
-    return fail(503);
+  } catch (e) {
+    return fail(
+      503,
+      e instanceof Error && e.name === "TimeoutError"
+        ? "timeout"
+        : "connection",
+    );
   }
 }
 

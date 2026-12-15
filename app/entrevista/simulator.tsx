@@ -140,6 +140,22 @@ function browserMaleVoice() {
   );
 }
 
+const reasons: Record<string, string> = {
+  gateway_401: "A credencial da IA não foi aceita.",
+  gateway_403: "O provedor recusou o acesso ao modelo.",
+  gateway_402: "O provedor não liberou o uso gratuito.",
+  gateway_429: "O provedor atingiu o limite de uso.",
+  limit: "Limite de revisões por hora atingido.",
+  timeout: "A IA demorou demais para responder.",
+  catalog: "Não foi possível confirmar o preço zero.",
+  length: "A resposta da IA foi interrompida.",
+  format: "A IA respondeu em formato inesperado.",
+  origin: "A origem da prévia não foi reconhecida.",
+  authentication: "A credencial do serviço está indisponível.",
+};
+function trialError(reason: string) {
+  return (reasons[reason] || "IA indisponível.") + " (" + reason + ")";
+}
 export default function InterviewSimulator() {
   const [mode, setMode] = useState<Mode>("primeiro");
   const [role, setRole] = useState("");
@@ -158,6 +174,35 @@ export default function InterviewSimulator() {
   const [tone, changeTone] = useState("Direto");
   const [kind, changeKind] = useState("RH");
   const [profile, profileSet] = useState("");
+  const [demo, setDemo] = useState("");
+  async function tryDemo() {
+    setDemo("Analisando…");
+    try {
+      const r = await fetch("/api/coach/trial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: "Como você lidou com uma reclamação?",
+          answer:
+            "Ouvi o cliente, conferi o prazo do pedido e combinei uma nova entrega. Depois confirmei que ele recebeu o produto.",
+          consent: true,
+        }),
+      });
+      const data = await r.json();
+      setDemo(
+        r.ok
+          ? "IA · " +
+              data.feedback +
+              " Exemplo · " +
+              data.exemplo +
+              " Pergunta · " +
+              data.pergunta
+          : trialError(data.reason || "http_" + r.status),
+      );
+    } catch {
+      setDemo("Falha de conexão com o simulador.");
+    }
+  }
   const [trial, selectTrial] = useState(false);
   const [availability, setAvailability] = useState({
     preview: false,
@@ -450,15 +495,24 @@ export default function InterviewSimulator() {
             ),
           },
         );
-        if (!response.ok) throw Error();
         const coach = await response.json();
+        if (!response.ok)
+          throw new Error(
+            trial
+              ? trialError(coach.reason || "http_" + response.status)
+              : "IA indisponível.",
+          );
         result.tips.push(
           "IA · " + coach.feedback,
           "Sugestão para revisar · " + coach.exemplo,
         );
         if (n % 2 === 0) nextQ = coach.pergunta;
-      } catch {
-        result.tips.push("IA indisponível. Revisão local aplicada.");
+      } catch (e) {
+        result.tips.push(
+          (e instanceof Error && e.message.endsWith(")")
+            ? e.message
+            : "IA indisponível.") + " Revisão local aplicada.",
+        );
       } finally {
         wait(false);
       }
@@ -619,6 +673,18 @@ export default function InterviewSimulator() {
                     IA gratuita indisponível. Você pode treinar com a avaliação
                     local.
                   </p>
+                )}
+                {availability.available && (
+                  <>
+                    <button
+                      disabled={demo === "Analisando…"}
+                      className="secondary-button"
+                      onClick={tryDemo}
+                    >
+                      Testar IA com resposta fictícia
+                    </button>
+                    <p role="status">{demo}</p>
+                  </>
                 )}
                 <small>
                   Veja a revisão no relatório final. Se o serviço falhar, o
