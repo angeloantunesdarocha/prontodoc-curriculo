@@ -12,7 +12,7 @@ const fail = (status: number) =>
 export const maxDuration = 45;
 export async function POST(req: Request) {
   if (process.env.VERCEL_ENV !== "preview") return fail(404);
-  const token = process.env.VERCEL_OIDC_TOKEN;
+  const token = oidc(req);
   if (!token) return fail(503);
   if (
     req.headers.get("origin") !== new URL(req.url).origin ||
@@ -99,14 +99,23 @@ async function isFree() {
     x === 0 || (typeof x === "string" && /^0(\.0+)?$/.test(x));
   return free(entry?.pricing?.input) && free(entry?.pricing?.output);
 }
-export async function GET() {
+function oidc(req?: Request) {
+  return (
+    req?.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN
+  );
+}
+export async function GET(req?: Request) {
   const preview = process.env.VERCEL_ENV === "preview";
-  const available =
-    preview &&
-    !!process.env.VERCEL_OIDC_TOKEN &&
-    (await isFree().catch(() => false));
+  const free = preview && (await isFree().catch(() => false));
+  const available = free && !!oidc(req);
   return Response.json(
-    { preview, available },
+    {
+      preview,
+      available,
+      ...(preview && !available
+        ? { reason: !free ? "catalog" : "authentication" }
+        : {}),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

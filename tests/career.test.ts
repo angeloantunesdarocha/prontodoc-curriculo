@@ -296,6 +296,24 @@ test("IA de prévia exige consentimento e preço zero, sem fallback pago", async
     }
     assert.equal(calls, 0);
     price = "0";
+    delete process.env.VERCEL_OIDC_TOKEN;
+    assert.equal(
+      (await (await availability()).json()).reason,
+      "authentication",
+    );
+    assert.equal(
+      (
+        await (
+          await availability(
+            new Request("https://example.org", {
+              headers: { "x-vercel-oidc-token": "fake" },
+            }),
+          )
+        ).json()
+      ).available,
+      true,
+    );
+    process.env.VERCEL_OIDC_TOKEN = "mock";
     assert.equal((await (await availability()).json()).available, true);
     assert.equal((await (await trial(req())).json()).feedback, "Objetivo");
     process.env.VERCEL_ENV = "production";
