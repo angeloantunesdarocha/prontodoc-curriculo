@@ -36,3 +36,19 @@ export function validWorkspace(value: unknown): value is Store {
     )
   );
 }
+
+// O Postgres pode devolver as chaves de um objeto JSONB em outra ordem.
+export function sameWorkspace(expected: Store, actual: unknown) {
+  if (!validWorkspace(actual)) return false;
+  const canonical = (data: Store) =>
+    JSON.stringify(data, (_, value) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((k) => [k, value[k]]),
+          )
+        : value,
+    );
+  return canonical(expected) === canonical(actual);
+}

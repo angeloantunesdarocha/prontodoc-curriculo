@@ -494,3 +494,26 @@ test("cota usa identificador pseudonimizado e recusa indisponibilidade", async (
     globalThis.fetch = original;
   }
 });
+
+import { sameWorkspace } from "../lib/workspace";
+test("confirma JSONB reordenado e detecta conteúdo alterado, ausente ou incompleto", () => {
+  const docs = [{ date: "15/12/2026", cv, letter: "" }];
+  const data = { docs, jobs: [], history: [] };
+  assert.equal(
+    sameWorkspace(data, {
+      history: [],
+      jobs: [],
+      docs: [{ cv, letter: "", date: "15/12/2026" }],
+    }),
+    true,
+  );
+  assert.equal(
+    sameWorkspace(data, {
+      ...data,
+      docs: [{ ...docs[0], cv: { ...cv, name: "Outro" } }],
+    }),
+    false,
+  );
+  assert.equal(sameWorkspace(data, { ...data, docs: [] }), false);
+  assert.equal(sameWorkspace(data, null), false);
+});
