@@ -143,6 +143,7 @@ function browserMaleVoice() {
 const reasons: Record<string, string> = {
   card_required:
     "A Vercel exige verificação com cartão para liberar esta IA. A compra de perguntas não resolve esse bloqueio.",
+  personal: "Retire e-mails, telefones e documentos da resposta fictícia.",
   gateway_401: "A credencial da IA não foi aceita.",
   gateway_403: "O provedor recusou o acesso ao modelo.",
   gateway_402: "O provedor não liberou o uso gratuito.",
@@ -209,6 +210,7 @@ export default function InterviewSimulator() {
   const [availability, setAvailability] = useState({
     preview: false,
     available: false,
+    premiumAI: false,
     google: false,
   });
   useEffect(() => {
@@ -471,7 +473,7 @@ export default function InterviewSimulator() {
           ? "Que ação foi sua e que resultado você observou?"
           : "Qual decisão você mudaria se repetisse essa experiência?";
     }
-    if (trial || (ai && premium)) {
+    if ((trial && mode !== "primeiro") || (ai && premium)) {
       wait(true);
       try {
         const response = await fetch(
@@ -487,6 +489,7 @@ export default function InterviewSimulator() {
                     answer: answer.slice(0, 1800),
                   }
                 : {
+                    consent: true,
                     question: questions[index],
                     answer: answer.slice(0, 1800),
                     vacancy: vacancy.slice(0, 1200),
@@ -661,7 +664,21 @@ export default function InterviewSimulator() {
                   Teste de IA gratuita ·{" "}
                   {availability.google ? "Google Gemini" : "NVIDIA Nemotron"}
                 </strong>
-                {availability.available ? (
+                {availability.available && mode === "primeiro" ? (
+                  <>
+                    <p>
+                      Primeiro emprego e Jovem Aprendiz usam a avaliação local.
+                      O teste com IA é exclusivo para adultos e exemplos
+                      fictícios.
+                    </p>
+                    <button
+                      className="secondary-button"
+                      onClick={() => setMode("atendimento")}
+                    >
+                      Mudar para atendimento e testar IA
+                    </button>
+                  </>
+                ) : availability.available ? (
                   <label>
                     <input
                       type="checkbox"
@@ -669,10 +686,12 @@ export default function InterviewSimulator() {
                       checked={trial}
                       onChange={(e) => selectTrial(e.target.checked)}
                     />{" "}
-                    Ativar revisão por IA nesta entrevista. Autorizo o envio de
-                    cada pergunta e resposta em texto à Vercel e ao provedor do
-                    modelo. O provedor pode guardar esses textos para melhorar a
-                    IA. Use apenas exemplos fictícios, sem dados pessoais.
+                    Ativar revisão por IA nesta entrevista. Confirmo que tenho
+                    18 anos ou mais e usarei somente dados fictícios. Autorizo o
+                    envio de cada pergunta e resposta em texto à Vercel e ao
+                    provedor do modelo. O provedor pode guardar esses textos
+                    para melhorar a IA. Use apenas exemplos fictícios, sem dados
+                    pessoais.
                   </label>
                 ) : (
                   <p>
@@ -680,7 +699,7 @@ export default function InterviewSimulator() {
                     local.
                   </p>
                 )}
-                {availability.available && (
+                {availability.available && trial && mode !== "primeiro" && (
                   <>
                     <button
                       disabled={demo === "Analisando…"}
@@ -767,7 +786,7 @@ export default function InterviewSimulator() {
                     />
                   </label>
                 )}
-                {premium && !availability.preview && (
+                {premium && availability.premiumAI && (
                   <label>
                     <input
                       type="checkbox"
@@ -775,14 +794,18 @@ export default function InterviewSimulator() {
                       onChange={(e) => enable(e.target.checked)}
                     />{" "}
                     Aceito enviar perguntas, respostas, vaga e experiência à
-                    OpenAI para revisão opcional com IA. Evite dados pessoais.
+                    OpenAI para revisão e leitura das perguntas em voz alta.
+                    Evite dados pessoais.
                   </label>
                 )}
                 <label>
                   Área da vaga
                   <select
                     value={mode}
-                    onChange={(event) => setMode(event.target.value as Mode)}
+                    onChange={(event) => {
+                      selectTrial(false);
+                      setMode(event.target.value as Mode);
+                    }}
                   >
                     {Object.entries(labels).map(([value, label]) => (
                       <option value={value} key={value}>

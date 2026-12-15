@@ -1,8 +1,14 @@
+import { reserve } from "../../../lib/quota";
 import { verified, cookie } from "../../../lib/access";
 const limits = new Map<string, number[]>();
 export async function POST(req: Request) {
   const key = process.env.OPENAI_API_KEY;
-  if (!key || process.env.VERCEL_ENV === "preview")
+  if (
+    (process.env.VERCEL_ENV === "production" &&
+      process.env.PRONTODOC_PAID_AI !== "enabled") ||
+    !key ||
+    process.env.VERCEL_ENV === "preview"
+  )
     return new Response(null, { status: 503 });
   try {
     const plan = (await verified(req)).find((p) =>
@@ -18,6 +24,15 @@ export async function POST(req: Request) {
     limits.set(id, [...hits, now]);
     const payload = await req.text();
     if (payload.length > 6000) return new Response(null, { status: 413 });
+    if (process.env.VERCEL_ENV === "production") {
+      if (
+        req.headers.get("origin") !== new URL(req.url).origin ||
+        JSON.parse(payload)?.consent !== true
+      )
+        return new Response(null, { status: 403 });
+      if (!(await reserve(id, false)))
+        return new Response(null, { status: 429 });
+    }
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {

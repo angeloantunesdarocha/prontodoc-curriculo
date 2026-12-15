@@ -1,3 +1,4 @@
+import { reserve } from "../../../../lib/quota";
 const model = "nvidia/nemotron-3.5-lightning-free";
 const gateway = "https://ai-gateway.vercel.sh/v1";
 const requests = new Map<string, number[]>();
@@ -39,8 +40,12 @@ export async function POST(req: Request) {
       question.length > 1000
     )
       return fail(400);
+    if (/@|(?:\d[\s.()/-]*){8}/.test(question + " " + answer))
+      return fail(400, "personal");
     requests.set(client, [...hits, now]);
     if (!google && !(await isFree())) return fail(503, "catalog");
+    if (process.env.VERCEL === "1" && !(await reserve(client, true)))
+      return fail(429, "limit");
     const response = await fetch(
       google
         ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -157,6 +162,11 @@ export async function GET(req?: Request) {
   const available = google || (free && !!oidc(req));
   return Response.json(
     {
+      premiumAI:
+        process.env.VERCEL_ENV === "production" &&
+        process.env.PRONTODOC_PAID_AI === "enabled" &&
+        !!process.env.OPENAI_API_KEY &&
+        !!process.env.SUPABASE_SECRET_KEY,
       preview,
       google,
       available,

@@ -31,10 +31,11 @@ export default function PrivacyPage() {
           dados locais.
         </p>
         <p>
-          Com a revisão opcional por IA, perguntas, respostas em texto, vaga e
-          experiência são enviadas à OpenAI para análise e geração de voz das
-          perguntas. A pontuação local serve para treino. Cookies de compra por
-          até um ano permitem verificar pagamentos no Mercado Pago.
+          Quando a revisão opcional da OpenAI estiver habilitada, perguntas,
+          respostas em texto, vaga e experiência são enviadas à OpenAI para
+          análise e geração de voz das perguntas. A pontuação local serve para
+          treino. Cookies de compra por até um ano permitem verificar pagamentos
+          no Mercado Pago.
         </p>
         <p>
           Ao limpar dados do navegador, trocar de aparelho ou usar modo anônimo,
@@ -42,7 +43,17 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section>
-        <p>Na prévia, o teste opcional com NVIDIA Nemotron Free envia perguntas e respostas em texto pelo Vercel AI Gateway. O provedor pode reter esses textos para melhorar o modelo. Use somente informações fictícias. A avaliação local continua disponível sem ativar esse recurso.</p>
+        <p>
+          Na prévia privada, somente adultos devem testar a IA com exemplos
+          fictícios. Perguntas e respostas são enviadas ao Google Gemini ou ao
+          NVIDIA Nemotron pelo Vercel AI Gateway, conforme indicado na tela. Não
+          inclua dados pessoais, sigilosos ou sensíveis. Para controlar o uso,
+          armazenamos no Supabase somente identificadores pseudonimizados e
+          contagens por hora, removidos a partir de 24 horas na próxima
+          utilização. O provedor pode reter esses textos para melhorar o modelo.
+          Use somente informações fictícias. A avaliação local continua
+          disponível sem ativar esse recurso.
+        </p>
         <h2>Microfone, voz e fotografia</h2>
         <p>
           O navegador solicita permissão antes de acessar microfone ou câmera. A

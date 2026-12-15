@@ -448,3 +448,33 @@ test("Gemini usa apenas a chave de prévia, sem alternar de provedor", async () 
     globalThis.fetch = original;
   }
 });
+
+import { reserve } from "../lib/quota";
+test("cota usa identificador pseudonimizado e recusa indisponibilidade", async () => {
+  const env = process.env,
+    original = globalThis.fetch;
+  try {
+    process.env = {
+      ...env,
+      NEXT_PUBLIC_SUPABASE_URL: "https://filmapcjdzisrprtleap.supabase.co",
+      SUPABASE_SECRET_KEY: "",
+    };
+    assert.equal(await reserve("teste", true), false);
+    process.env.SUPABASE_SECRET_KEY = "mock";
+    globalThis.fetch = async (url, opts) => {
+      assert.ok(String(url).endsWith("/rpc/reserve_pd_review"));
+      assert.match(
+        JSON.parse(String(opts?.body)).subject_hash,
+        /^[0-9a-f]{64}$/,
+      );
+      assert.ok(!String(opts?.body).includes("teste"));
+      return Response.json(false);
+    };
+    assert.equal(await reserve("teste", true), false);
+    globalThis.fetch = async () => Response.json(true);
+    assert.equal(await reserve("teste", false), true);
+  } finally {
+    process.env = env;
+    globalThis.fetch = original;
+  }
+});

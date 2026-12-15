@@ -75,6 +75,8 @@ export async function POST(request: NextRequest) {
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (
+    (process.env.VERCEL_ENV === "production" &&
+      process.env.PRONTODOC_PAID_AI !== "enabled") ||
     !apiKey ||
     process.env.VERCEL_ENV === "preview" ||
     !(await verified(request).catch(() => [])).some((p) =>
