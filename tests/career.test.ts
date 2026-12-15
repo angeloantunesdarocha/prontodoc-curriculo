@@ -660,3 +660,113 @@ test("Perfis permanecem na primeira página no ATS e no Acadêmico compactos", a
     }
   }
 });
+
+test("Vaga do Grupo Horizonte separa critérios, aponta provas e preserva o currículo", () => {
+  const ad = `VAGA: ASSISTENTE ADMINISTRATIVO
+Empresa: Grupo Horizonte
+Local: Montes Claros – MG
+
+Responsabilidades:
+• Atendimento presencial e telefônico.
+• Organização e arquivamento de documentos.
+• Controle de estoque.
+• Elaboração de planilhas e relatórios gerenciais.
+• Apoio ao departamento financeiro.
+• Acompanhamento de pedidos e fornecedores.
+
+Requisitos:
+• Ensino médio completo.
+• Experiência mínima de dois anos na área administrativa.
+• Excel intermediário ou avançado.
+• Conhecimento em sistemas ERP.
+• Conhecimento em Power BI.
+• Boa comunicação e organização.
+• Capacidade de trabalhar em equipe.
+
+Diferenciais:
+• Experiência com emissão de notas fiscais.
+• Conhecimento em SAP.
+• Inglês intermediário.
+`;
+  const carlos = {
+    name: "Carlos Eduardo da Silva Santos",
+    email: "carlos.teste@example.com",
+    phone: "(38) 99999-0000",
+    city: "Janaúba – MG",
+    role: "Assistente Administrativo",
+    objective:
+      "Atuar na área administrativa, contribuindo para a organização dos processos internos, atendimento ao cliente e melhoria dos resultados da empresa.",
+    education: "Tecnólogo em Gestão Empresarial – Faculdade Exemplo – 2021.",
+    courses:
+      "Excel Avançado – 60 horas.\nAtendimento ao Cliente – 40 horas.\nGestão Financeira – 80 horas.",
+    experience:
+      "Assistente Administrativo – Empresa Exemplo Ltda.\nJaneiro de 2022 a dezembro de 2025\n\n• Atendimento presencial e telefônico.\n• Organização de documentos e arquivos.\n• Elaboração de planilhas e relatórios financeiros.\n• Controle de estoque e acompanhamento de pedidos.\n• Apoio ao departamento financeiro.",
+    skills:
+      "Organização, comunicação, liderança, trabalho em equipe, resolução de problemas e domínio do pacote Office.",
+  };
+  const analysis = compare(ad, carlos);
+  assert.deepEqual(
+    [analysis.score, analysis.points, analysis.total],
+    [62, 29, 47],
+  );
+  assert.deepEqual(
+    [0, 1, 2].map(
+      (group) => analysis.items.filter((i) => i.group === group).length,
+    ),
+    [8, 10, 3],
+  );
+  assert.deepEqual(analysis.manual, []);
+  assert.doesNotMatch(
+    analysis.items.map((i) => i.label).join(" "),
+    /Horizonte|Montes|Claros|Grupo|Local/,
+  );
+  assert.match(
+    analysis.items.find((i) => i.label.startsWith("Experiência mínima"))!.proof,
+    /2022.*2025/,
+  );
+  for (const term of [
+    "SAP",
+    "Power BI",
+    "Sistemas ERP",
+    "Inglês intermediário",
+  ])
+    assert.ok(analysis.missing.includes(term));
+  for (const k of ["courses", "skills"] as const) {
+    const parts = (s: string) =>
+      s
+        .split(/[,;\n]/)
+        .map((x) => x.trim())
+        .sort();
+    assert.deepEqual(
+      parts(analysis.prioritize(carlos[k], k)),
+      parts(carlos[k]),
+    );
+  }
+});
+test("Vaga ignora negações, respeita níveis, seções e repetições", () => {
+  const candidate = {
+    ...cv,
+    objective: "SAP",
+    skills: "Excel básico, Inglês básico",
+    experience: "Sem experiência em Power BI",
+  };
+  const result = compare(
+    "Requisitos: Excel avançado\nPower BI\nDiferencial: SAP\nInglês intermediário\nSAP\nBenefícios: Python",
+    candidate,
+  );
+  assert.equal(result.total, 8);
+  assert.equal(result.score, 0);
+  assert.equal(compare("Requisitos: Excel\nDiferenciais: SAP", cv).score, 75);
+  assert.equal(compare("Experiência não exigida em SAP", cv).matched.length, 0);
+  assert.equal(
+    compare("SAP", cv).prioritize("Sem experiência em Excel, SAP", "skills"),
+    "Sem experiência em Excel, SAP",
+  );
+  assert.equal(
+    compare("Requisitos: Comunicação", cv).prioritize(
+      "Excel, comunicação",
+      "skills",
+    ),
+    "comunicação, Excel",
+  );
+});

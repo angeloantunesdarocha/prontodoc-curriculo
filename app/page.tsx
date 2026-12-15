@@ -11,6 +11,7 @@ import {
 
 import { Landing, Prices, Review } from "./Career";
 import Workspace from "./Workspace";
+import { groups, weights } from "../lib/vacancy";
 import { compare, models, type Resume } from "../lib/career";
 import {
   licenseCategory,
@@ -692,24 +693,25 @@ export default function Home() {
     setTimeout(() => document.querySelector(hash)?.scrollIntoView(), 60);
   }
   const jobAnalysis = useMemo(
-    () => compare(jobText, resume),
-    [jobText, resume],
+    () =>
+      compare(jobText, {
+        ...resume,
+        ...Object.fromEntries(
+          (["projects", "certificates", "languages", "license"] as const)
+            .filter((k) => !modelExtras[model].includes(k))
+            .map((k) => [k, ""]),
+        ),
+      }),
+    [jobText, resume, model],
   );
   const displayedResume = useMemo(() => {
     if (resumeStyle !== "vaga" || !jobText.trim()) return resume;
-    const rank = (s: string) =>
-      jobAnalysis.matched.filter((w) => normalizeText(s).includes(w)).length;
-    const prioritized = (s: string, sep: RegExp, join: string) =>
-      s
-        .split(sep)
-        .sort((a, b) => rank(b) - rank(a))
-        .join(join);
     return {
       ...resume,
-      skills: prioritized(resume.skills, /[,;\n]/, ", "),
-      courses: prioritized(resume.courses, /\n/, "\n"),
+      skills: jobAnalysis.prioritize(resume.skills, "skills"),
+      courses: jobAnalysis.prioritize(resume.courses, "courses"),
     };
-  }, [resume, resumeStyle, jobText, jobAnalysis.matched]);
+  }, [resume, resumeStyle, jobText, jobAnalysis]);
 
   function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -1381,29 +1383,136 @@ export default function Home() {
                 </p>
                 <textarea
                   value={jobText}
-                  onChange={(event) => setJobText(event.target.value)}
+                  maxLength={20000}
+                  onChange={(event) => {
+                    setJobText(event.target.value);
+                    if (resumeStyle === "vaga")
+                      switchStyle(model === 6 ? "ats" : "visual");
+                  }}
                   placeholder="Cole aqui a descrição completa da vaga…"
                 />
                 {jobText.trim() && (
                   <div className="match-result">
-                    <strong>{jobAnalysis.score}% dos termos encontrados</strong>
-                    <div className="score-track">
-                      <span style={{ width: `${jobAnalysis.score}%` }} />
-                    </div>
-                    {jobAnalysis.matched.length > 0 && (
+                    {jobAnalysis.total ? (
+                      <>
+                        <strong>
+                          {jobAnalysis.score}% de cobertura estimada
+                        </strong>
+                        <div className="score-track">
+                          <span style={{ width: jobAnalysis.score + "%" }} />
+                        </div>
+                        <p>
+                          {jobAnalysis.matched.length} de{" "}
+                          {jobAnalysis.items.length} critérios identificados no
+                          currículo · {jobAnalysis.points} de{" "}
+                          {jobAnalysis.total} pontos.
+                        </p>
+                        <details>
+                          <summary>Como calculamos</summary>
+                          <p>
+                            Cada requisito vale {weights[0]} pontos, cada
+                            responsabilidade vale {weights[1]} e cada
+                            diferencial vale {weights[2]}. Comparamos expressões
+                            do anúncio com seus dados neste dispositivo. A
+                            estimativa considera apenas os critérios
+                            reconhecidos e não prevê contratação. Confira
+                            níveis, datas e experiências no anúncio original.
+                          </p>
+                        </details>
+                        {groups.map((title, index) => {
+                          const items = jobAnalysis.items.filter(
+                            (i) => i.group === index,
+                          );
+                          if (!items.length) return null;
+                          return (
+                            <section
+                              key={title}
+                              style={{
+                                borderTop: "1px solid #dbe4ef",
+                                paddingTop: 12,
+                              }}
+                            >
+                              <strong>
+                                {title} · {items.filter((i) => i.proof).length}/
+                                {items.length}
+                              </strong>
+                              {items.map((i) => (
+                                <div
+                                  key={i.label}
+                                  style={{
+                                    padding: "7px 0",
+                                    fontSize: 14,
+                                    overflowWrap: "anywhere",
+                                  }}
+                                >
+                                  {i.proof ? (
+                                    <details>
+                                      <summary
+                                        style={{
+                                          color: "#10634c",
+                                          cursor: "pointer",
+                                        }}
+                                      >
+                                        Encontrado · {i.label}
+                                      </summary>
+                                      <p>{i.proof}</p>
+                                    </details>
+                                  ) : (
+                                    <span style={{ color: "#874509" }}>
+                                      A confirmar · {i.label}
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </section>
+                          );
+                        })}
+                        <p>
+                          Toque em “Encontrado” para conferir a fonte. Se algo
+                          estiver a confirmar, inclua no editor apenas o que
+                          você realmente possui. A adaptação só muda a ordem dos
+                          cursos e habilidades.
+                        </p>
+                      </>
+                    ) : (
                       <p>
-                        <b>Encontrado:</b> {jobAnalysis.matched.join(", ")}
+                        Não reconhecemos critérios suficientes. Cole os
+                        requisitos e as responsabilidades, de preferência um por
+                        linha.
                       </p>
                     )}
-                    {jobAnalysis.missing.length > 0 && (
-                      <p>
-                        <b>Confirme se você possui:</b>{" "}
-                        {jobAnalysis.missing.join(", ")}
-                      </p>
+                    {!!jobAnalysis.manual.length && (
+                      <details>
+                        <summary>
+                          Trechos para revisão manual (
+                          {jobAnalysis.manual.length})
+                        </summary>
+                        <p>Estes trechos ficam fora da pontuação.</p>
+                        {jobAnalysis.manual.map((t) => (
+                          <p key={t}>{t}</p>
+                        ))}
+                      </details>
+                    )}
+                    {resumeStyle === "vaga" && (
+                      <details>
+                        <summary>Comparar com o original</summary>
+                        {(["courses", "skills"] as const).map((k) => (
+                          <div key={k}>
+                            <b>{k === "courses" ? "Cursos" : "Habilidades"}</b>
+                            <p style={{ whiteSpace: "pre-line" }}>
+                              Original · {resume[k]}
+                            </p>
+                            <p style={{ whiteSpace: "pre-line" }}>
+                              Para a vaga · {displayedResume[k]}
+                            </p>
+                          </div>
+                        ))}
+                      </details>
                     )}
                     <button
                       type="button"
                       className="secondary-button"
+                      disabled={!jobAnalysis.matched.length}
                       onClick={() => switchStyle("vaga")}
                     >
                       Priorizar cursos e habilidades correspondentes
@@ -1496,7 +1605,11 @@ export default function Home() {
               {resumeStyle === "vaga" && (
                 <p>
                   Prévia da adaptação ·{" "}
-                  <button onClick={() => switchStyle("ats")}>Desfazer</button>
+                  <button
+                    onClick={() => switchStyle(model === 6 ? "ats" : "visual")}
+                  >
+                    Desfazer
+                  </button>
                 </p>
               )}
               <ResumePreview generate={generate} />

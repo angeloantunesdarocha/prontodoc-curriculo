@@ -81,27 +81,7 @@ const words = (s: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .match(/[a-z0-9][a-z0-9+#-]*/g) || [];
-export function compare(job: string, r: Resume) {
-  const skip = new Set(
-    words(
-      "para como trabalhar buscamos experiencia empresa vaga requisitos atividades deseja desejavel sobre com uma das dos que por seu sua seus suas nossa nosso time voce será ter ser trabalho profissional área",
-    ),
-  );
-  const list = [...new Set<string>(words(job))].filter(
-    (w) =>
-      !skip.has(w) &&
-      (w.length >= 3 || ["rh", "ti", "bi", "c#", "ux"].includes(w)),
-  );
-  const evidence = new Set(
-    words([r.experience, r.education, r.skills, r.courses].join(" ")),
-  );
-  const matched = list.filter((w) => evidence.has(w));
-  return {
-    matched,
-    missing: list.filter((w) => !evidence.has(w)),
-    score: list.length ? Math.round((100 * matched.length) / list.length) : 0,
-  };
-}
+export { compare } from "./vacancy";
 export function criteria(r: Resume) {
   return [
     [
