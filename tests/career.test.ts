@@ -239,3 +239,70 @@ test("preview usa somente token, checkout e pagamentos de teste", async () => {
     process.env = env;
   }
 });
+
+import {
+  POST as trial,
+  GET as availability,
+} from "../app/api/coach/trial/route";
+test("IA de prévia exige consentimento e preço zero, sem fallback pago", async () => {
+  const env = process.env,
+    original = globalThis.fetch;
+  process.env = { ...env, VERCEL_ENV: "preview", VERCEL_OIDC_TOKEN: "mock" };
+  const req = (consent = true) =>
+    new Request("https://example.org/api/coach/trial", {
+      method: "POST",
+      headers: {
+        origin: "https://example.org",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question: "Como atendeu?",
+        answer: "Eu ouvi e orientei o cliente.",
+        consent,
+        profile: "NÃO ENVIAR",
+      }),
+    });
+  let price: string | undefined = "0",
+    calls = 0;
+  const id = "nvidia/nemotron-3.5-lightning-free";
+  try {
+    globalThis.fetch = async (url, options) => {
+      if (String(url).endsWith("/models"))
+        return Response.json({
+          data: [{ id, pricing: { input: price, output: "0" } }],
+        });
+      calls++;
+      assert.equal(url, "https://ai-gateway.vercel.sh/v1/chat/completions");
+      const body = JSON.parse(String(options?.body));
+      assert.equal(body.model, id);
+      assert.ok(!String(options?.body).includes("NÃO ENVIAR"));
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                feedback: "Objetivo",
+                exemplo: "Orientei o cliente.",
+                pergunta: "E depois?",
+              }),
+            },
+          },
+        ],
+      });
+    };
+    assert.equal((await trial(req(false))).status, 400);
+    for (price of [undefined, "0.01", ""]) {
+      assert.equal((await trial(req())).status, 503);
+    }
+    assert.equal(calls, 0);
+    price = "0";
+    assert.equal((await (await availability()).json()).available, true);
+    assert.equal((await (await trial(req())).json()).feedback, "Objetivo");
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await trial(req())).status, 404);
+    assert.equal(calls, 1);
+  } finally {
+    process.env = env;
+    globalThis.fetch = original;
+  }
+});

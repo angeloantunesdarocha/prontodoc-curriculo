@@ -158,6 +158,17 @@ export default function InterviewSimulator() {
   const [tone, changeTone] = useState("Direto");
   const [kind, changeKind] = useState("RH");
   const [profile, profileSet] = useState("");
+  const [trial, selectTrial] = useState(false);
+  const [availability, setAvailability] = useState({
+    preview: false,
+    available: false,
+  });
+  useEffect(() => {
+    fetch("/api/coach/trial")
+      .then((r) => r.json())
+      .then(setAvailability)
+      .catch(() => {});
+  }, []);
   const [ai, enable] = useState(false);
   const [busy, wait] = useState(false);
   const [follow, replace] = useState<Record<number, string>>({});
@@ -412,22 +423,33 @@ export default function InterviewSimulator() {
           ? "Que ação foi sua e que resultado você observou?"
           : "Qual decisão você mudaria se repetisse essa experiência?";
     }
-    if (ai && premium) {
+    if (trial || (ai && premium)) {
       wait(true);
       try {
-        const response = await fetch("/api/coach", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            question: questions[index],
-            answer: answer.slice(0, 1800),
-            vacancy: vacancy.slice(0, 1200),
-            profile: profile.slice(0, 1000),
-            level,
-            kind,
-            tone,
-          }),
-        });
+        const response = await fetch(
+          trial ? "/api/coach/trial" : "/api/coach",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              trial
+                ? {
+                    consent: true,
+                    question: questions[index].slice(0, 1000),
+                    answer: answer.slice(0, 1800),
+                  }
+                : {
+                    question: questions[index],
+                    answer: answer.slice(0, 1800),
+                    vacancy: vacancy.slice(0, 1200),
+                    profile: profile.slice(0, 1000),
+                    level,
+                    kind,
+                    tone,
+                  },
+            ),
+          },
+        );
         if (!response.ok) throw Error();
         const coach = await response.json();
         result.tips.push(
@@ -576,6 +598,33 @@ export default function InterviewSimulator() {
               Você não precisa preencher nada para experimentar. Toque no botão
               azul e a Voz ProntoDoc fará imediatamente a primeira pergunta.
             </p>
+            {availability.preview && (
+              <div className="pd-stack" style={{ marginBottom: 18 }}>
+                <strong>Teste de IA gratuita · NVIDIA Nemotron</strong>
+                {availability.available ? (
+                  <label>
+                    <input
+                      type="checkbox"
+                      style={{ width: 20, height: 20, verticalAlign: "middle" }}
+                      checked={trial}
+                      onChange={(e) => selectTrial(e.target.checked)}
+                    />{" "}
+                    Ativar revisão por IA nesta entrevista. Autorizo o envio de
+                    cada pergunta e resposta em texto à Vercel e ao provedor do
+                    modelo. Use exemplos fictícios, sem dados pessoais.
+                  </label>
+                ) : (
+                  <p>
+                    IA gratuita indisponível. Você pode treinar com a avaliação
+                    local.
+                  </p>
+                )}
+                <small>
+                  Veja a revisão no relatório final. Se o serviço falhar, o
+                  treino continua sem usar IA paga.
+                </small>
+              </div>
+            )}
             <button
               className="primary-button instant-start-button"
               onClick={startInterview}
@@ -645,7 +694,7 @@ export default function InterviewSimulator() {
                     />
                   </label>
                 )}
-                {premium && (
+                {premium && !availability.preview && (
                   <label>
                     <input
                       type="checkbox"
