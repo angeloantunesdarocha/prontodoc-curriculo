@@ -1,0 +1,235 @@
+"use client";
+import { useState } from "react";
+import { models, criteria, parseCV, type Resume } from "../lib/career";
+import { plans, type PlanId } from "../lib/plans";
+import { readFile } from "./files";
+
+export function Landing({
+  start,
+  go,
+  choose,
+  model,
+}: {
+  start: () => void;
+  go: () => void;
+  choose: (n: number) => void;
+  model: number;
+}) {
+  const [role, setRole] = useState("Assistente administrativo");
+  return (
+    <>
+      <nav className="pd-nav" aria-label="Navegação principal">
+        <a className="brand" href="#inicio">
+          <span className="brand-mark">▤</span>ProntoDoc
+        </a>
+        <div>
+          <a href="#inicio">Início</a>
+          <button onClick={start}>Criar currículo</button>
+          <button onClick={go}>Analisar vaga</button>
+          <a href="/entrevista">Treinar entrevista</a>
+          <a href="#modelos">Modelos</a>
+          <a href="#precos">Preços</a>
+        </div>
+        <a className="pd-pill" href="#documentos">
+          Meus documentos
+        </a>
+      </nav>
+      <section className="pd-hero" id="inicio">
+        <div>
+          <span className="pd-tag">CURRÍCULO + ENTREVISTA</span>
+          <h1>
+            Seu próximo emprego <em>começa aqui.</em>
+          </h1>
+          <p>
+            Monte seu currículo, compare com a vaga e pratique suas respostas
+            pelo celular.
+          </p>
+          <div className="pd-actions">
+            <button className="primary-button" onClick={start}>
+              Criar meu currículo grátis →
+            </button>
+            <a className="secondary-button" href="/entrevista">
+              Treinar uma entrevista
+            </a>
+          </div>
+          <small>Sem cadastro ou cartão. PDF grátis com marca-d’água.</small>
+        </div>
+        <div className="pd-stage">
+          <div className="pd-paper" style={{ borderColor: models[model][1] }}>
+            <b style={{ color: models[model][1] }}>Ana Martins</b>
+            <strong>{role || "Seu cargo"}</strong>
+            <small>Belo Horizonte, MG · ana@example.com</small>
+            <h3>Objetivo</h3>Atuar como {role || "profissional"} e contribuir
+            para a organização da equipe.
+            <h3>Experiência</h3>
+            <strong>Auxiliar de escritório · 2024 – 2026</strong>Organizei
+            documentos e acompanhei pedidos de clientes.
+          </div>
+          <label>
+            Experimente trocar o cargo
+            <input
+              value={role}
+              maxLength={55}
+              onChange={(e) => setRole(e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+      <section className="pd-wrap" id="modelos">
+        <span className="pd-tag">01 / MODELOS</span>
+        <h2>Escolha como se apresentar</h2>
+        <p>
+          Troque o modelo a qualquer momento. Seus dados continuam no editor.
+        </p>
+        <div className="pd-grid">
+          {models.map(([name, color, desc], i) => (
+            <button
+              key={name}
+              aria-pressed={i === model}
+              onClick={() => choose(i)}
+            >
+              <span className="pd-mini" style={{ borderTopColor: color }} />
+              <strong>{name}</strong>
+              <small>{desc}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+export function Review({
+  data,
+  apply,
+}: {
+  data: Resume;
+  apply: (r: Resume) => void;
+}) {
+  const [raw, set] = useState("");
+  const [info, tell] = useState("");
+  const checks = criteria(data);
+  return (
+    <div className="pd-stack">
+      <label>
+        Importar currículo em PDF ou DOCX
+        <input
+          type="file"
+          accept=".pdf,.docx"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            e.target.value = "";
+            set("");
+            tell("Lendo no aparelho…");
+            try {
+              const s = await readFile(file);
+              set(s);
+              tell(
+                s
+                  ? "Revise o texto. Só preencheremos campos vazios reconhecidos."
+                  : "Documento sem texto. Cole os dados ou use a voz.",
+              );
+            } catch {
+              tell("Use um PDF com texto de até 20 páginas ou DOCX, até 5 MB.");
+            }
+          }}
+        />
+      </label>
+      <small role="status">{info}</small>
+      {raw && (
+        <>
+          <textarea
+            aria-label="Texto importado"
+            value={raw}
+            onChange={(e) => set(e.target.value)}
+          />
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              const next = { ...data };
+              for (const [k, v] of Object.entries(parseCV(raw)))
+                if (!next[k as keyof Resume]) next[k as keyof Resume] = v;
+              apply(next);
+              tell("Confira os campos preenchidos e complete os demais.");
+            }}
+          >
+            Usar dados reconhecidos
+          </button>
+        </>
+      )}
+      <details>
+        <summary>
+          Revisão do currículo · {checks.filter(([ok]) => ok).length * 20}/100
+        </summary>
+        <p>Checklist de preenchimento. Cada item vale 20 pontos.</p>
+        {checks.map(([ok, label]) => (
+          <p key={label}>
+            {ok ? "✓" : "Falta revisar ·"} {label}
+          </p>
+        ))}
+      </details>
+    </div>
+  );
+}
+export function Prices({
+  start,
+  buy,
+  busy,
+}: {
+  start: () => void;
+  buy: (p: PlanId) => void;
+  busy: boolean;
+}) {
+  const card = (id: PlanId | "free") => (
+    <article key={id}>
+      <h3>
+        {id === "free"
+          ? "Grátis"
+          : id === "vacancy"
+            ? "Carreira Completa"
+            : plans[id].title.split(" — ")[1]}
+      </h3>
+      <b>
+        {id === "free"
+          ? "R$ 0"
+          : plans[id].amount.toLocaleString("pt-BR", {
+              style: "currency",
+              currency: "BRL",
+            })}
+      </b>
+      <p>
+        {id === "free"
+          ? "PDF com marca-d’água e três perguntas de entrevista."
+          : plans[id].description}
+      </p>
+      <button
+        className={id === "pdf" ? "primary-button" : "secondary-button"}
+        disabled={busy}
+        onClick={() => (id === "free" ? start() : buy(id))}
+      >
+        {id === "free" ? "Criar grátis" : "Escolher plano"}
+      </button>
+    </article>
+  );
+  return (
+    <section id="precos" className="pd-wrap">
+      <span className="pd-tag">PREÇOS</span>
+      <h2>Pagamento único, sem assinatura</h2>
+      <div className="pd-offers">
+        {card("free")}
+        {card("pdf")}
+        {card("vacancy")}
+      </div>
+      <details>
+        <summary>Outras opções de compra</summary>
+        <div className="pd-grid">
+          {card("versions")}
+          {card("kit")}
+          {card("interview")}
+          {card("journey")}
+        </div>
+      </details>
+    </section>
+  );
+}

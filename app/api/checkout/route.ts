@@ -1,46 +1,30 @@
+import { header, sign } from "../../../lib/access";
 import { getMercadoPagoToken } from "../../../lib/mercadopago";
 import { isPlanId, plans, SITE_URL, type PlanId } from "../../../lib/plans";
 
 export async function POST(request: Request) {
   try {
-    const payload = (await request.json()) as { plan?: unknown; email?: unknown };
+    if (process.env.VERCEL_ENV === "preview")
+      return Response.json(
+        { error: "Compras desativadas na prévia" },
+        { status: 403 },
+      );
+    const payload = (await request.json()) as {
+      plan?: unknown;
+      email?: unknown;
+    };
     if (!isPlanId(payload.plan)) {
       return Response.json({ error: "Plano inválido." }, { status: 400 });
     }
 
     const planId: PlanId = payload.plan;
     const plan = plans[planId];
-    const email =
-      typeof payload.email === "string" && payload.email.includes("@")
-        ? payload.email.trim().slice(0, 160)
-        : null;
-
-    // Todos os produtos usam Links de Pagamento criados diretamente pelo
-    // vendedor no Mercado Pago para redirecionamento imediato ao checkout.
-    if (plan.fallbackUrl) {
-      return Response.json({
-        mode: "payment_link",
-        checkoutUrl: plan.fallbackUrl,
-        message: "Checkout seguro pelo Link de Pagamento.",
-      });
-    }
-
     const token = getMercadoPagoToken();
-
-    if (!token) {
-  if (!(plan as any).fallbackUrl) {
-        return Response.json(
-          { error: "O pagamento deste produto está temporariamente indisponível." },
-          { status: 503 },
-        );
-      }
-      return Response.json({
-        mode: "payment_link",
-        checkoutUrl: (plan as any).fallbackUrl,
-        message: "Checkout seguro pelo Link de Pagamento.",
-      });
-    }
-
+    if (!token)
+      return Response.json(
+        { error: "Pagamento indisponível" },
+        { status: 503 },
+      );
     const orderId = `prontodoc_${payload.plan}_${crypto.randomUUID()}`;
 
     const preferenceResponse = await fetch(
@@ -63,7 +47,7 @@ export async function POST(request: Request) {
               unit_price: plan.amount,
             },
           ],
-          payer: email ? { email } : undefined,
+
           external_reference: orderId,
           metadata: { order_id: orderId, plan: payload.plan },
           back_urls: {
@@ -79,17 +63,11 @@ export async function POST(request: Request) {
     );
 
     if (!preferenceResponse.ok) {
-      const detail = await preferenceResponse.text();
-      console.error("Mercado Pago preference error", preferenceResponse.status, detail);
-      if (plan.fallbackUrl) {
-        return Response.json({
-          mode: "payment_link",
-          checkoutUrl: plan.fallbackUrl,
-          message: "Usando o Link de Pagamento seguro.",
-        });
-      }
       return Response.json(
-        { error: "Não foi possível abrir o pagamento. Tente novamente em instantes." },
+        {
+          error:
+            "Não foi possível abrir o pagamento. Tente novamente em instantes.",
+        },
         { status: 502 },
       );
     }
@@ -100,11 +78,14 @@ export async function POST(request: Request) {
     };
     if (!preference.init_point) throw new Error("Checkout não retornado.");
 
-    return Response.json({
-      mode: "checkout_pro",
-      orderId,
-      checkoutUrl: preference.init_point,
-    });
+    return Response.json(
+      {
+        mode: "checkout_pro",
+        orderId,
+        checkoutUrl: preference.init_point,
+      },
+      { headers: { "Set-Cookie": header(orderId, sign(orderId)) } },
+    );
   } catch (error) {
     console.error("Checkout error", error);
     return Response.json(

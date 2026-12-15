@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./voice-print-fixes.css";
 import "./classic-resume.css";
 import "./smart-resume.css";
+import "./career.css";
 import VoiceFieldEnhancer from "./VoiceFieldEnhancer";
 import {
   AUTHOR_NAME,
@@ -14,16 +14,6 @@ import {
   SITE_URL,
   absoluteUrl,
 } from "./site";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -58,7 +48,14 @@ export const metadata: Metadata = {
     url: SITE_URL,
     title: "Currículo Grátis pelo Celular — Crie e Baixe em PDF",
     description: SITE_DESCRIPTION,
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "ProntoDoc — Currículo e entrevista pelo celular" }],
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "ProntoDoc — Currículo e entrevista pelo celular",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
@@ -79,6 +76,10 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
+  other:
+    process.env.VERCEL_ENV === "production"
+      ? {}
+      : { "codex-preview": "development" },
   verification: {
     google: [
       "4qn2wjN3WFlEzJ6kWFpFTQb66V-cDMIYHSuZmb7fI60",
@@ -170,14 +171,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        {[organizationJsonLd, authorJsonLd, websiteJsonLd, softwareJsonLd].map((data, index) => (
-          <script
-            key={index}
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-          />
-        ))}
+      <body className="antialiased">
+        {[organizationJsonLd, authorJsonLd, websiteJsonLd, softwareJsonLd].map(
+          (data, index) => (
+            <script
+              key={index}
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+            />
+          ),
+        )}
         <VoiceFieldEnhancer />
         {children}
         <footer
@@ -196,9 +199,13 @@ export default function RootLayout({
           }}
         >
           {institutionalLinks.map(([label, href]) => (
-            <Link key={href} href={href}>{label}</Link>
+            <Link key={href} href={href}>
+              {label}
+            </Link>
           ))}
-          <a href="/feed.xml" type="application/rss+xml">RSS</a>
+          <a href="/feed.xml" type="application/rss+xml">
+            RSS
+          </a>
         </footer>
       </body>
     </html>

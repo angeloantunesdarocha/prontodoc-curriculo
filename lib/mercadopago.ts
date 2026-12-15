@@ -3,6 +3,7 @@ import { isPlanId, plans, type PlanId } from "./plans";
 type MercadoPagoPayment = {
   id?: number | string;
   status?: string;
+  currency_id?: string;
   external_reference?: string;
   transaction_amount?: number;
   payer?: { email?: string };
@@ -18,7 +19,7 @@ export async function fetchMercadoPagoPayment(paymentId: string) {
 
   const response = await fetch(
     `https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`,
-    { headers: { Authorization: `Bearer ${token}` } },
+    { cache: "no-store", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!response.ok) throw new Error("Não foi possível consultar o pagamento.");
   return (await response.json()) as MercadoPagoPayment;
@@ -37,7 +38,11 @@ export async function reconcilePayment(paymentId: string) {
   const amountMatches =
     typeof payment.transaction_amount === "number" &&
     Math.abs(payment.transaction_amount - plan.amount) < 0.001;
-  const approved = payment.status === "approved" && amountMatches;
+  const approved =
+    String(payment.id) === paymentId &&
+    payment.currency_id === "BRL" &&
+    payment.status === "approved" &&
+    amountMatches;
 
   return {
     orderId,
