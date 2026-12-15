@@ -44,6 +44,7 @@ export async function POST(req: Request) {
       method: "POST",
       headers: {
         Authorization: "Bearer " + token,
+        "ai-gateway-auth-method": "oidc",
         "Content-Type": "application/json",
       },
       redirect: "error",
@@ -79,6 +80,53 @@ export async function POST(req: Request) {
         ],
       }),
     });
+    if (response.status === 403) {
+      const data = await response.json().catch(() => null);
+      const message = String(
+        data?.error?.message ?? data?.message ?? "",
+      ).toLowerCase();
+      const hints = [
+        "credit",
+        "billing",
+        "payment",
+        "card",
+        "verified",
+        "verification",
+        "verify",
+        "free tier",
+        "country",
+        "region",
+        "disabled",
+        "not enabled",
+        "account",
+        "team",
+        "project",
+        "oidc",
+        "token",
+        "permission",
+        "access denied",
+        "api key",
+        "limit",
+        "terms",
+        "pro plan",
+        "blocked",
+        "restricted",
+        "provider",
+        "onboard",
+        "balance",
+        "allowed",
+        "activated",
+        "hobby",
+        "plan",
+        "abuse",
+        "model",
+        "authentication",
+        "forbidden",
+        "policy",
+        "spend",
+      ].filter((word) => message.includes(word));
+      console.warn("coach.trial.denied", hints.join(","), message.length);
+    }
     if (!response.ok) return fail(503, "gateway_" + response.status);
     const choice = (await response.json()).choices?.[0];
     if (choice?.finish_reason === "length") return fail(502, "length");

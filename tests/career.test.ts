@@ -324,3 +324,62 @@ test("IA de prévia exige consentimento e preço zero, sem fallback pago", async
     globalThis.fetch = original;
   }
 });
+
+test("distingue limite do provedor, saída truncada, JSON inválido e resposta completa", async () => {
+  const original = globalThis.fetch,
+    env = process.env;
+  process.env = { ...env, VERCEL_ENV: "preview", VERCEL_OIDC_TOKEN: "mock" };
+  try {
+    const req = () =>
+      new Request("https://example.org/api/coach/trial", {
+        method: "POST",
+        headers: {
+          origin: "https://example.org",
+          "content-type": "application/json",
+          "x-vercel-forwarded-for": "sample",
+        },
+        body: JSON.stringify({
+          consent: true,
+          question: "Como atendeu?",
+          answer: "Ouvi e resolvi a dúvida.",
+        }),
+      });
+    let status = 429,
+      finish = "stop",
+      content = "";
+    globalThis.fetch = async (url) =>
+      String(url).endsWith("/models")
+        ? Response.json({
+            data: [
+              {
+                id: "nvidia/nemotron-3.5-lightning-free",
+                pricing: { input: "0", output: "0" },
+              },
+            ],
+          })
+        : Response.json(
+            { choices: [{ finish_reason: finish, message: { content } }] },
+            { status },
+          );
+    const result = async () => await (await trial(req())).json();
+    assert.equal((await result()).reason, "gateway_429");
+    status = 200;
+    finish = "length";
+    assert.equal((await result()).reason, "length");
+    finish = "stop";
+    content = "inválido";
+    assert.equal((await result()).reason, "format");
+    content =
+      "```json\n" +
+      JSON.stringify({
+        feedback: "Claro",
+        exemplo: "Ouvi",
+        pergunta: "Quando?",
+      }) +
+      "\n```";
+    assert.equal((await result()).feedback, "Claro");
+  } finally {
+    globalThis.fetch = original;
+    process.env = env;
+  }
+});
