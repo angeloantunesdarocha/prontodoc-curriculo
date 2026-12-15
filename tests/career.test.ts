@@ -517,3 +517,50 @@ test("confirma JSONB reordenado e detecta conteúdo alterado, ausente ou incompl
   assert.equal(sameWorkspace(data, { ...data, docs: [] }), false);
   assert.equal(sameWorkspace(data, null), false);
 });
+
+import { resumePDF } from "../app/files";
+import { getDocumentProxy } from "unpdf";
+test("PDF A4 mantém os três cursos em linhas distintas e pagina experiências longas", async () => {
+  const courses = [
+    "Excel Avançado – 60 horas.",
+    "Atendimento ao Cliente – 40 horas.",
+    "Gestão Financeira – 80 horas.",
+  ];
+  for (const long of [false, true]) {
+    const file = await resumePDF(
+      {
+        ...cv,
+        courses: courses.join("\r\n"),
+        experience:
+          "Assistente – Empresa Exemplo\nJaneiro de 2022 a dezembro de 2025\n" +
+          "• Apoio à equipe.\n".repeat(long ? 90 : 5),
+      },
+      0,
+      0,
+      true,
+      "",
+      38,
+      "center",
+      { offsetX: 0, offsetY: 0, breakAfter: 0 },
+    );
+    const pdf = await getDocumentProxy(
+      new Uint8Array(await file.arrayBuffer()),
+    );
+    try {
+      assert.equal(pdf.numPages > 1, long);
+      const found: string[] = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        assert.equal(Math.round(page.view[2]), 595);
+        assert.equal(Math.round(page.view[3]), 842);
+        const items = (await page.getTextContent()).items;
+        for (const item of items)
+          if ("str" in item && courses.includes(item.str.trim()))
+            found.push(i + "-" + item.transform[5]);
+      }
+      assert.equal(new Set(found).size, 3);
+    } finally {
+      await pdf.cleanup();
+    }
+  }
+});

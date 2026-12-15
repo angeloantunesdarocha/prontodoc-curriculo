@@ -123,25 +123,181 @@ export async function documentPDF(
   }
   doc.save("ProntoDoc.pdf");
 }
-export function resumePDF(
+type Alignment = "left" | "center" | "right";
+type Row = {
+  text: string;
+  size: number;
+  height: number;
+  ink: string;
+  bold: boolean;
+  heading?: boolean;
+  keep?: boolean;
+};
+
+export async function resumePDF(
   r: Resume,
   m: number,
   lang: number,
   free: boolean,
   photo: string,
   size: number,
-  align: "left" | "center" | "right",
+  align: Alignment,
   layout: { offsetX: number; offsetY: number; breakAfter: number },
 ) {
-  return documentPDF(
-    r.name,
-    [r.role, r.email, r.phone, r.city].filter(Boolean).join("  |  "),
-    sections(m).map((k) => [headings[k][lang], r[k]]),
-    free,
-    models[m][1],
-    photo,
-    Math.min(29, size * 0.56),
-    align,
-    layout,
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ format: "a4", unit: "mm", compress: true });
+  const color = models[m][1],
+    width = 174,
+    left = 18;
+  const lines = (
+    value: string,
+    pt: number,
+    bold: boolean,
+    w: number,
+  ): string[] => {
+    doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(pt);
+    return value
+      .split(/\r\n?|\n|\u2028|\u2029/)
+      .flatMap((line) =>
+        line.trim() ? doc.splitTextToSize(line.trim(), w) : [""],
+      );
+  };
+  const headerWidth = photo ? 143 : width;
+  let y = 21 + Math.max(-5, Math.min(11, layout.offsetY * 0.265));
+  const dx = Math.max(-7, Math.min(7, layout.offsetX * 0.265));
+  const parts = r.name.trim().split(/[ \t]+/);
+  const name =
+    layout.breakAfter > 0 && layout.breakAfter < parts.length
+      ? parts.slice(0, layout.breakAfter).join(" ") +
+        "\n" +
+        parts.slice(layout.breakAfter).join(" ")
+      : r.name;
+  function header(
+    value: string,
+    pt: number,
+    bold: boolean,
+    ink: string,
+    offset = 0,
+  ) {
+    if (!value.trim()) return;
+    const w = headerWidth - Math.abs(offset);
+    for (const line of lines(value, pt, bold, w)) {
+      if (y > 270) {
+        doc.addPage();
+        y = 20;
+      }
+      const origin = left + Math.max(0, offset);
+      doc
+        .setTextColor(ink)
+        .text(
+          line,
+          origin + (align === "left" ? 0 : align === "center" ? w / 2 : w),
+          y,
+          { align },
+        );
+      y += pt * 0.44;
+    }
+  }
+  if (photo) doc.addImage(photo, "JPEG", 168, 12, 23, 29);
+  header(name, Math.min(29, size * 0.56), true, color, dx);
+  header(r.role, 14, true, "#162e47");
+  header(
+    [r.email, r.phone, r.city].filter(Boolean).join("   |   "),
+    10.5,
+    false,
+    "#42566a",
   );
+  y = Math.max(y, photo ? 45 : 0);
+  // Measure again after wrapping at each size. Never add a page just to fill space.
+  const measure = (pt: number, leading: number, gap: number) => {
+    const rows: Row[] = [];
+    for (const key of sections(m)) {
+      const value = r[key];
+      if (!value.trim()) continue;
+      rows.push({
+        text: headings[key][lang],
+        size: pt + 2,
+        height: gap + 8,
+        ink: color,
+        bold: true,
+        heading: true,
+        keep: true,
+      });
+      let first = true;
+      for (const paragraph of value.trim().split(/\r\n?|\n|\u2028|\u2029/)) {
+        const t = paragraph.trim();
+        const bullet = /^[•*–—-]\s*/.test(t);
+        const period =
+          key === "experience" &&
+          !bullet &&
+          /^(?:(?:período|de)\s*:?\s*)?(?:(?:[a-zA-ZçÇéÉ]{3,12}\.?\s+(?:de\s+)?)|(?:\d{1,2}[./-]))?(?:19|20)\d{2}\b/.test(
+            t,
+          );
+        const job =
+          key === "experience" &&
+          !!t &&
+          !bullet &&
+          !period &&
+          (first || /\s[–—|\-]\s/.test(t));
+        const bold = job || period;
+        const size = period ? pt - 1 : job ? pt + 0.5 : pt;
+        for (const text of lines(t, size, bold, width)) {
+          rows.push({
+            text,
+            size,
+            height: text ? size * leading : pt * leading * 0.65,
+            ink: period ? color : job ? "#172b40" : "#223048",
+            bold,
+            keep: bold,
+          });
+        }
+        first = !t;
+      }
+    }
+    return rows;
+  };
+  let rows: Row[] = [];
+  for (const [pt, leading, gap] of [
+    [13, 0.57, 11],
+    [12.5, 0.54, 9],
+    [12, 0.51, 7],
+    [11.5, 0.48, 6],
+    [11, 0.46, 5],
+  ]) {
+    rows = measure(pt, leading, gap);
+    if (y + rows.reduce((sum, row) => sum + row.height, 0) <= 277) break;
+  }
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    let required = row.height;
+    for (let j = i; rows[j]?.keep && rows[j + 1] && j < i + 3; j++)
+      required += rows[j + 1].height;
+    if (y + required > 277) {
+      doc.addPage();
+      y = 18;
+    }
+    if (row.heading) {
+      y += row.height - 8;
+      doc
+        .setDrawColor(color)
+        .setLineWidth(0.32)
+        .line(left, y - 6, 192, y - 6);
+    }
+    doc
+      .setFont("helvetica", row.bold ? "bold" : "normal")
+      .setTextColor(row.ink)
+      .setFontSize(row.size);
+    if (row.text) doc.text(row.text, left, y);
+    y += row.heading ? 8 : row.height;
+  }
+  const count = doc.getNumberOfPages();
+  for (let page = 1; page <= count; page++) {
+    doc.setPage(page);
+    doc.setFillColor(color).rect(0, 0, 210, 2, "F");
+    doc.setDrawColor("#d6e0ea").setLineWidth(0.25).line(left, 282, 192, 282);
+    doc.setFont("helvetica", "normal").setFontSize(9).setTextColor("#63768a");
+    if (free) doc.text("PRONTODOC GRÁTIS", left, 288);
+    doc.text(page + " / " + count, 192, 288, { align: "right" });
+  }
+  return doc.output("blob");
 }

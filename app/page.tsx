@@ -11,13 +11,7 @@ import {
 
 import { Landing, Prices, Review } from "./Career";
 import Workspace from "./Workspace";
-import {
-  compare,
-  models,
-  headings,
-  sections,
-  type Resume,
-} from "../lib/career";
+import { compare, models, type Resume } from "../lib/career";
 import { resumePDF } from "./files";
 type NameAlignment = "left" | "center" | "right";
 
@@ -296,92 +290,107 @@ function buildSmartSuggestions(
   };
 }
 
-function ResumePreview({
-  data,
-  model,
-  lang,
-  watermark = false,
-  photoUrl = "",
-  showPhoto = false,
-  visual = false,
-  nameLayout = defaultNameLayout,
-}: {
-  data: Resume;
-  model: number;
-  lang: number;
-  watermark?: boolean;
-  photoUrl?: string;
-  showPhoto?: boolean;
-  visual?: boolean;
-  nameLayout?: NameLayout;
-}) {
-  const fullName = (data.name || "Seu nome completo")
-    .replace(/\s+/g, " ")
-    .trim();
-  const nameWords = fullName.split(" ").filter(Boolean);
-  const validBreak =
-    nameLayout.breakAfter > 0 && nameLayout.breakAfter < nameWords.length;
-  const nameLines = validBreak
-    ? [
-        nameWords.slice(0, nameLayout.breakAfter).join(" "),
-        nameWords.slice(nameLayout.breakAfter).join(" "),
-      ]
-    : [fullName];
-
-  const nameStyle = {
-    "--resume-name-size": `${nameLayout.fontSize}px`,
-    "--resume-name-x": `${nameLayout.offsetX}px`,
-    "--resume-name-y": `${nameLayout.offsetY}px`,
-    "--resume-name-align": nameLayout.alignment,
-  } as CSSProperties;
-
+function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [description, describe] = useState("");
+  const [status, report] = useState("Preparando PDF…");
+  const view = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    setPage(1);
+  }, [generate]);
+  useEffect(() => {
+    let stale = false;
+    report("Atualizando prévia…");
+    const timer = setTimeout(async () => {
+      try {
+        const [file, { getDocumentProxy }] = await Promise.all([
+          generate(),
+          import("unpdf"),
+        ]);
+        if (stale) return;
+        const pdf = await getDocumentProxy(
+          new Uint8Array(await file.arrayBuffer()),
+        );
+        try {
+          if (stale) return;
+          setTotal(pdf.numPages);
+          const current = await pdf.getPage(Math.min(page, pdf.numPages));
+          const viewport = current.getViewport({ scale: 2 });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const ctx = canvas.getContext("2d");
+          if (!ctx) throw Error();
+          await current.render({ canvas, canvasContext: ctx, viewport })
+            .promise;
+          const content = await current.getTextContent();
+          if (stale || !view.current) return;
+          describe(
+            content.items
+              .map((item) => ("str" in item ? item.str : ""))
+              .join(" "),
+          );
+          view.current.width = canvas.width;
+          view.current.height = canvas.height;
+          view.current.getContext("2d")?.drawImage(canvas, 0, 0);
+          report("");
+        } finally {
+          await pdf.cleanup();
+        }
+      } catch {
+        if (!stale)
+          report(
+            "Não foi possível mostrar a prévia. Tente baixar o PDF para conferir.",
+          );
+      }
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [generate, page]);
   return (
-    <article
-      className={`resume-sheet ${watermark ? "free-watermark" : ""} ${visual ? "visual-resume" : ""}`}
-      aria-label="Pré-visualização do currículo"
-    >
-      {watermark && (
-        <div className="watermark-text" aria-hidden="true">
-          PRONTODOC GRÁTIS
+    <div>
+      <div role="status" style={{ marginBottom: 8, fontSize: 14 }}>
+        {status || "Página " + page + " de " + total + " · A4"}
+      </div>
+      {total > 1 && (
+        <div className="pd-actions" style={{ marginBottom: 10 }}>
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+          >
+            Anterior
+          </button>
+          <button
+            type="button"
+            disabled={page >= total}
+            onClick={() => setPage(page + 1)}
+          >
+            Próxima página
+          </button>
         </div>
       )}
-      <header className="resume-header">
-        {showPhoto && photoUrl && (
-          <img
-            className="resume-photo"
-            src={photoUrl}
-            alt={`Foto de ${data.name || "candidato"}`}
-          />
-        )}
-        <div>
-          <h3 className="resume-name-custom" style={nameStyle}>
-            {nameLines.map((line, index) => (
-              <span className="resume-name-line" key={`${line}-${index}`}>
-                {line}
-              </span>
-            ))}
-          </h3>
-          <strong>{data.role}</strong>
-          <p>
-            {[data.email, data.phone, data.city]
-              .filter(Boolean)
-              .join("  •  ") ||
-              "email@exemplo.com  •  (00) 00000-0000  •  Sua cidade"}
-          </p>
-        </div>
-      </header>
-      {sections(model).map((k) =>
-        data[k].trim() ? (
-          <section key={k} className={"resume-" + k}>
-            <h4>{headings[k][lang]}</h4>
-            <p style={{ whiteSpace: "pre-line" }}>{data[k]}</p>
-          </section>
-        ) : null,
-      )}
-    </article>
+      <canvas
+        ref={view}
+        role="img"
+        aria-label={
+          "Prévia do currículo em PDF, página " + page + ". " + description
+        }
+        style={{
+          display: "block",
+          width: "100%",
+          aspectRatio: "210/297",
+          background: "white",
+          boxShadow: "0 4px 20px #1233",
+          visibility: status ? "hidden" : "visible",
+        }}
+      />
+    </div>
   );
 }
-
 export default function Home() {
   const [resume, setResume] = useState<Resume>(emptyResume);
   const [model, pick] = useState(0);
@@ -734,24 +743,52 @@ export default function Home() {
     }
   }
 
+  const generate = useMemo(() => {
+    let saved: Promise<Blob> | undefined;
+    return () => {
+      if (!saved)
+        saved = resumePDF(
+          displayedResume,
+          model,
+          lang,
+          !clean,
+          model !== 6 && resumeStyle !== "ats" && photoChoice !== "no"
+            ? photoUrl
+            : "",
+          nameLayout.fontSize,
+          nameLayout.alignment,
+          nameLayout,
+        ).catch((error) => {
+          saved = undefined;
+          throw error;
+        });
+      return saved;
+    };
+  }, [
+    displayedResume,
+    model,
+    lang,
+    clean,
+    resumeStyle,
+    photoChoice,
+    photoUrl,
+    nameLayout,
+  ]);
   async function downloadPdf() {
     if (!resume.name.trim()) {
       setNotice("Informe seu nome antes de baixar.");
       return;
     }
     try {
-      await resumePDF(
-        displayedResume,
-        model,
-        lang,
-        !clean,
-        model !== 6 && resumeStyle !== "ats" && photoChoice !== "no"
-          ? photoUrl
-          : "",
-        nameLayout.fontSize,
-        nameLayout.alignment,
-        nameLayout,
-      );
+      const file = await generate();
+      const href = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = "ProntoDoc.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 60000);
     } catch {
       setNotice(
         "Não foi possível gerar o PDF. Confira a foto e tente novamente.",
@@ -1315,18 +1352,7 @@ export default function Home() {
                   </button>
                 </p>
               )}
-              <ResumePreview
-                model={model}
-                lang={lang}
-                data={displayedResume}
-                watermark={!clean}
-                photoUrl={photoUrl}
-                showPhoto={
-                  model !== 6 && resumeStyle !== "ats" && photoChoice !== "no"
-                }
-                visual={resumeStyle === "visual"}
-                nameLayout={nameLayout}
-              />
+              <ResumePreview generate={generate} />
             </div>
           </div>
         )}
