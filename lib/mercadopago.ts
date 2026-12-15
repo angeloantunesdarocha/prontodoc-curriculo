@@ -3,6 +3,7 @@ import { isPlanId, plans, type PlanId } from "./plans";
 type MercadoPagoPayment = {
   id?: number | string;
   status?: string;
+  live_mode?: boolean;
   currency_id?: string;
   external_reference?: string;
   transaction_amount?: number;
@@ -10,7 +11,12 @@ type MercadoPagoPayment = {
 };
 
 export function getMercadoPagoToken() {
-  return process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() ?? "";
+  if (process.env.VERCEL_ENV === "preview") {
+    const sandbox = process.env.MERCADO_PAGO_TEST_ACCESS_TOKEN?.trim() ?? "";
+    return sandbox.startsWith("TEST-") ? sandbox : "";
+  }
+  const token = process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() ?? "";
+  return token.startsWith("TEST-") ? "" : token;
 }
 
 export async function fetchMercadoPagoPayment(paymentId: string) {
@@ -39,6 +45,7 @@ export async function reconcilePayment(paymentId: string) {
     typeof payment.transaction_amount === "number" &&
     Math.abs(payment.transaction_amount - plan.amount) < 0.001;
   const approved =
+    payment.live_mode === (process.env.VERCEL_ENV !== "preview") &&
     String(payment.id) === paymentId &&
     payment.currency_id === "BRL" &&
     payment.status === "approved" &&

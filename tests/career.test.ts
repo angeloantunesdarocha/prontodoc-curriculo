@@ -41,6 +41,7 @@ test("checkout e confirmação com provedor simulado", async () => {
     let payment = {
       id: 123,
       status: "approved",
+      live_mode: true,
       currency_id: "BRL",
       transaction_amount: 4.9,
       external_reference: "",
@@ -48,7 +49,7 @@ test("checkout e confirmação com provedor simulado", async () => {
     globalThis.fetch = async (url) =>
       Response.json(
         String(url).includes("preferences")
-          ? { init_point: "https://example.org" }
+          ? { init_point: "https://www.mercadopago.com.br/checkout" }
           : payment,
       );
     const checkout = await POST(
@@ -77,6 +78,7 @@ test("checkout e confirmação com provedor simulado", async () => {
       { currency_id: "USD" },
       { transaction_amount: 1 },
       { status: "refunded" },
+      { live_mode: false },
       { id: 111 },
       { external_reference: "outro" },
     ]) {
@@ -149,6 +151,7 @@ test("provedores de login e revisão com IA simulados", async () => {
         ? Response.json({
             id: 123,
             status: "approved",
+            live_mode: true,
             currency_id: "BRL",
             transaction_amount: 9.9,
             external_reference:
@@ -160,6 +163,77 @@ test("provedores de login e revisão com IA simulados", async () => {
     assert.deepEqual(await (await coach(req(proof))).json(), output);
     process.env.VERCEL_ENV = "preview";
     assert.equal((await coach(req(proof))).status, 503);
+  } finally {
+    globalThis.fetch = original;
+    process.env = env;
+  }
+});
+test("preview usa somente token, checkout e pagamentos de teste", async () => {
+  const original = globalThis.fetch;
+  const env = process.env;
+  const host = "prontodoc-curriculo-exemplo.vercel.app";
+  process.env = {
+    ...env,
+    VERCEL_ENV: "preview",
+    VERCEL_URL: host,
+    MERCADO_PAGO_ACCESS_TOKEN: "live",
+    MERCADO_PAGO_TEST_ACCESS_TOKEN: "",
+  };
+  const request = () =>
+    new Request("https://" + host + "/api/checkout", {
+      method: "POST",
+      body: JSON.stringify({ plan: "interview" }),
+    });
+  try {
+    let calls = 0;
+    let sandbox = "https://www.mercadopago.com.br/checkout";
+    globalThis.fetch = async (_, o) => {
+      calls++;
+      assert.equal(
+        new Headers(o?.headers).get("authorization"),
+        "Bearer TEST-fake",
+      );
+      const body = JSON.parse(String(o?.body));
+      assert.equal(body.notification_url, undefined);
+      assert.equal(new URL(body.back_urls.success).hostname, host);
+      return Response.json({
+        init_point: "https://www.mercadopago.com.br/checkout",
+        sandbox_init_point: sandbox,
+      });
+    };
+    assert.equal((await POST(request())).status, 403);
+    process.env.MERCADO_PAGO_TEST_ACCESS_TOKEN = "live";
+    assert.equal((await POST(request())).status, 403);
+    assert.equal(calls, 0);
+    process.env.MERCADO_PAGO_TEST_ACCESS_TOKEN = "TEST-fake";
+    assert.equal((await POST(request())).status, 502);
+    sandbox = "https://sandbox.mercadopago.com.br/checkout";
+    const response = await POST(request());
+    const payload = await response.json();
+    assert.equal(payload.checkoutUrl, sandbox);
+    const cookie = response.headers.get("set-cookie")!.split(";")[0];
+    const check = () =>
+      GET(
+        new Request(
+          "https://" +
+            host +
+            "/api/orders/status?payment_id=42&order=" +
+            payload.orderId,
+          { headers: { cookie } },
+        ),
+      );
+    for (const live_mode of [true, false]) {
+      globalThis.fetch = async () =>
+        Response.json({
+          live_mode,
+          status: "approved",
+          id: 42,
+          currency_id: "BRL",
+          transaction_amount: 9.9,
+          external_reference: payload.orderId,
+        });
+      assert.equal((await (await check()).json()).approved, !live_mode);
+    }
   } finally {
     globalThis.fetch = original;
     process.env = env;

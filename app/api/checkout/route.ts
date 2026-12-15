@@ -4,9 +4,20 @@ import { isPlanId, plans, SITE_URL, type PlanId } from "../../../lib/plans";
 
 export async function POST(request: Request) {
   try {
-    if (process.env.VERCEL_ENV === "preview")
+    const sandbox = process.env.VERCEL_ENV === "preview";
+    const host = process.env.VERCEL_URL || "";
+    const origin = sandbox ? "https://" + host : SITE_URL;
+    if (
+      sandbox &&
+      (!getMercadoPagoToken() ||
+        !/^prontodoc-curriculo-[a-z0-9-]+\.vercel\.app$/.test(host) ||
+        new URL(request.url).origin !== origin)
+    )
       return Response.json(
-        { error: "Compras desativadas na prévia" },
+        {
+          error:
+            "Compras reais desativadas. A homologação requer um token de teste e o endereço exato da prévia.",
+        },
         { status: 403 },
       );
     const payload = (await request.json()) as {
@@ -51,12 +62,14 @@ export async function POST(request: Request) {
           external_reference: orderId,
           metadata: { order_id: orderId, plan: payload.plan },
           back_urls: {
-            success: `${SITE_URL}/sucesso?order=${orderId}`,
-            pending: `${SITE_URL}/sucesso?order=${orderId}&pending=1`,
-            failure: `${SITE_URL}/?pagamento=cancelado#precos`,
+            success: `${origin}/sucesso?order=${orderId}`,
+            pending: `${origin}/sucesso?order=${orderId}&pending=1`,
+            failure: `${origin}/?pagamento=cancelado#precos`,
           },
           auto_return: "approved",
-          notification_url: `${SITE_URL}/api/mercadopago/webhook`,
+          notification_url: sandbox
+            ? undefined
+            : `${origin}/api/mercadopago/webhook`,
           statement_descriptor: "PRONTODOC",
         }),
       },
@@ -75,14 +88,28 @@ export async function POST(request: Request) {
     const preference = (await preferenceResponse.json()) as {
       id?: string;
       init_point?: string;
+      sandbox_init_point?: string;
     };
-    if (!preference.init_point) throw new Error("Checkout não retornado.");
+    const checkoutUrl = sandbox
+      ? preference.sandbox_init_point
+      : preference.init_point;
+    if (
+      !checkoutUrl ||
+      new URL(checkoutUrl).origin !==
+        (sandbox
+          ? "https://sandbox.mercadopago.com.br"
+          : "https://www.mercadopago.com.br")
+    )
+      return Response.json(
+        { error: "O ambiente do checkout não corresponde ao site." },
+        { status: 502 },
+      );
 
     return Response.json(
       {
-        mode: "checkout_pro",
+        mode: sandbox ? "sandbox" : "checkout_pro",
         orderId,
-        checkoutUrl: preference.init_point,
+        checkoutUrl,
       },
       { headers: { "Set-Cookie": header(orderId, sign(orderId)) } },
     );

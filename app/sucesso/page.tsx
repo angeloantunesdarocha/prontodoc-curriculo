@@ -18,13 +18,17 @@ export default function Success() {
       const data = await r.json();
       if (data.approved) {
         set("Pagamento confirmado. Seu plano está disponível neste navegador.");
-        localStorage.setItem(
-          "pd-order-" + payment,
-          JSON.stringify({
-            plan: data.plan,
-            date: new Date().toLocaleDateString("pt-BR"),
-          }),
-        );
+        try {
+          localStorage.setItem(
+            "pd-order-" + payment,
+            JSON.stringify({
+              plan: data.plan,
+              date: new Date().toLocaleDateString("pt-BR"),
+            }),
+          );
+        } catch {
+          set("Pagamento confirmado. O histórico local não pôde ser salvo.");
+        }
         return;
       }
     } catch {}
