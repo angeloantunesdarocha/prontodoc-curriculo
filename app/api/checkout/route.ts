@@ -1,5 +1,5 @@
 import { header, sign } from "../../../lib/access";
-import { getMercadoPagoToken } from "../../../lib/mercadopago";
+import { getMercadoPagoToken, verifySeller } from "../../../lib/mercadopago";
 import { isPlanId, plans, SITE_URL, type PlanId } from "../../../lib/plans";
 
 export async function POST(request: Request) {
@@ -36,12 +36,24 @@ export async function POST(request: Request) {
         { error: "Pagamento indisponível" },
         { status: 503 },
       );
+    const seller = await verifySeller(token, sandbox);
+    if (!seller)
+      return Response.json(
+        {
+          error: sandbox
+            ? "Não foi possível confirmar o vendedor de teste do Mercado Pago. Nenhuma compra foi iniciada."
+            : "Não foi possível confirmar o vendedor. Tente novamente mais tarde.",
+        },
+        { status: 403 },
+      );
     const orderId = `prontodoc_${payload.plan}_${crypto.randomUUID()}`;
 
     const preferenceResponse = await fetch(
       "https://api.mercadopago.com/checkout/preferences",
       {
         method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -88,17 +100,13 @@ export async function POST(request: Request) {
     const preference = (await preferenceResponse.json()) as {
       id?: string;
       init_point?: string;
-      sandbox_init_point?: string;
+      collector_id?: string | number;
     };
-    const checkoutUrl = sandbox
-      ? preference.sandbox_init_point
-      : preference.init_point;
+    const checkoutUrl = preference.init_point;
     if (
+      String(preference.collector_id) !== seller ||
       !checkoutUrl ||
-      new URL(checkoutUrl).origin !==
-        (sandbox
-          ? "https://sandbox.mercadopago.com.br"
-          : "https://www.mercadopago.com.br")
+      new URL(checkoutUrl).origin !== "https://www.mercadopago.com.br"
     )
       return Response.json(
         { error: "O ambiente do checkout não corresponde ao site." },
@@ -113,8 +121,8 @@ export async function POST(request: Request) {
       },
       { headers: { "Set-Cookie": header(orderId, sign(orderId)) } },
     );
-  } catch (error) {
-    console.error("Checkout error", error);
+  } catch {
+    console.error("Checkout indisponível");
     return Response.json(
       { error: "Não foi possível iniciar o pagamento. Tente novamente." },
       { status: 500 },

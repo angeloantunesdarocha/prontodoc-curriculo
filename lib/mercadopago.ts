@@ -13,10 +13,30 @@ type MercadoPagoPayment = {
 export function getMercadoPagoToken() {
   if (process.env.VERCEL_ENV === "preview") {
     const sandbox = process.env.MERCADO_PAGO_TEST_ACCESS_TOKEN?.trim() ?? "";
-    return sandbox.startsWith("TEST-") ? sandbox : "";
+    return /^(?:APP_USR|TEST)-[a-zA-Z0-9_-]+$/.test(sandbox) ? sandbox : "";
   }
   const token = process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() ?? "";
   return token.startsWith("TEST-") ? "" : token;
+}
+
+// Os dois ambientes podem usar APP_USR. O prefixo não identifica o vendedor.
+export async function verifySeller(token: string, sandbox: boolean) {
+  const res = await fetch("https://api.mercadopago.com/users/me", {
+    headers: { Authorization: "Bearer " + token },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) return null;
+  const { id, tags, site_id } = await res.json();
+  if (
+    !Array.isArray(tags) ||
+    tags.includes("test_user") !== sandbox ||
+    site_id !== "MLB" ||
+    !/^[1-9][0-9]*$/.test(String(id))
+  )
+    return null;
+  return String(id);
 }
 
 export async function fetchMercadoPagoPayment(paymentId: string) {

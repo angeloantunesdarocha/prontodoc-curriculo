@@ -48,9 +48,14 @@ test("checkout e confirmação com provedor simulado", async () => {
     };
     globalThis.fetch = async (url) =>
       Response.json(
-        String(url).includes("preferences")
-          ? { init_point: "https://www.mercadopago.com.br/checkout" }
-          : payment,
+        String(url).endsWith("/users/me")
+          ? { id: 77, tags: ["normal"], site_id: "MLB" }
+          : String(url).includes("preferences")
+            ? {
+                collector_id: 77,
+                init_point: "https://www.mercadopago.com.br/checkout",
+              }
+            : payment,
       );
     const checkout = await POST(
       new Request("https://example.org", {
@@ -186,28 +191,39 @@ test("preview usa somente token, checkout e pagamentos de teste", async () => {
     });
   try {
     let calls = 0;
-    let sandbox = "https://www.mercadopago.com.br/checkout";
-    globalThis.fetch = async (_, o) => {
+    let sandbox = "https://sandbox.mercadopago.com.br/checkout";
+    let tags: string[] = ["normal"],
+      collector = 77;
+    globalThis.fetch = async (url, o) => {
+      if (String(url).endsWith("/users/me"))
+        return Response.json({ tags, id: 77, site_id: "MLB" });
       calls++;
       assert.equal(
         new Headers(o?.headers).get("authorization"),
-        "Bearer TEST-fake",
+        "Bearer APP_USR-fake",
       );
       const body = JSON.parse(String(o?.body));
       assert.equal(body.notification_url, undefined);
       assert.equal(new URL(body.back_urls.success).hostname, host);
       return Response.json({
-        init_point: "https://www.mercadopago.com.br/checkout",
-        sandbox_init_point: sandbox,
+        collector_id: collector,
+        init_point: sandbox,
+        sandbox_init_point: "https://sandbox.mercadopago.com.br/ignored",
       });
     };
     assert.equal((await POST(request())).status, 403);
     process.env.MERCADO_PAGO_TEST_ACCESS_TOKEN = "live";
     assert.equal((await POST(request())).status, 403);
     assert.equal(calls, 0);
-    process.env.MERCADO_PAGO_TEST_ACCESS_TOKEN = "TEST-fake";
+    process.env.MERCADO_PAGO_TEST_ACCESS_TOKEN = "APP_USR-fake";
+    assert.equal((await POST(request())).status, 403);
+    assert.equal(calls, 0);
+    tags = ["test_user"];
     assert.equal((await POST(request())).status, 502);
-    sandbox = "https://sandbox.mercadopago.com.br/checkout";
+    sandbox = "https://www.mercadopago.com.br/checkout";
+    collector = 78;
+    assert.equal((await POST(request())).status, 502);
+    collector = 77;
     const response = await POST(request());
     const payload = await response.json();
     assert.equal(payload.checkoutUrl, sandbox);
