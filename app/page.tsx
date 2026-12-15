@@ -12,6 +12,7 @@ import {
 import { Landing, Prices, Review } from "./Career";
 import Workspace from "./Workspace";
 import { compare, models, type Resume } from "../lib/career";
+import { extraLabels, modelExtras, cvFilename } from "../lib/templates";
 import { resumePDF } from "./files";
 type NameAlignment = "left" | "center" | "right";
 
@@ -296,6 +297,18 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
   const [description, describe] = useState("");
   const [status, report] = useState("Preparando PDF…");
   const view = useRef<HTMLCanvasElement>(null);
+  const large = useRef<HTMLCanvasElement>(null);
+  const modal = useRef<HTMLDialogElement>(null);
+  const [zoom, resize] = useState(100);
+  function copyPage() {
+    const c = large.current,
+      src = view.current;
+    if (c && src) {
+      c.width = src.width;
+      c.height = src.height;
+      c.getContext("2d")?.drawImage(src, 0, 0);
+    }
+  }
   useEffect(() => {
     setPage(1);
   }, [generate]);
@@ -334,6 +347,7 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
           view.current.width = canvas.width;
           view.current.height = canvas.height;
           view.current.getContext("2d")?.drawImage(canvas, 0, 0);
+          if (modal.current?.open) copyPage();
           report("");
         } finally {
           await pdf.cleanup();
@@ -373,6 +387,69 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
           </button>
         </div>
       )}
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={!!status}
+        onClick={() => {
+          resize(100);
+          copyPage();
+          modal.current?.showModal();
+        }}
+      >
+        Ampliar prévia
+      </button>
+      <dialog ref={modal} className="pd-zoom" aria-label="PDF ampliado">
+        <div>
+          <button
+            type="button"
+            disabled={page <= 1 || !!status}
+            onClick={() => setPage(page - 1)}
+            aria-label="Página anterior"
+          >
+            ‹
+          </button>
+          <span>
+            {page}/{total}
+          </span>
+          <button
+            type="button"
+            disabled={page >= total || !!status}
+            onClick={() => setPage(page + 1)}
+            aria-label="Avançar página"
+          >
+            ›
+          </button>
+          <button
+            type="button"
+            disabled={zoom <= 75}
+            onClick={() => resize(zoom - 25)}
+            aria-label="Reduzir"
+          >
+            −
+          </button>
+          {zoom}%
+          <button
+            type="button"
+            disabled={zoom >= 250}
+            onClick={() => resize(zoom + 25)}
+            aria-label="Aumentar"
+          >
+            +
+          </button>
+          <button type="button" onClick={() => modal.current?.close()}>
+            Fechar
+          </button>
+        </div>
+        <section>
+          {status}
+          <canvas
+            ref={large}
+            aria-label={description}
+            style={{ width: zoom + "%", display: status ? "none" : "block" }}
+          />
+        </section>
+      </dialog>
       <canvas
         ref={view}
         role="img"
@@ -398,7 +475,17 @@ export default function Home() {
   const [active, setActive] = useState<PlanId[]>([]);
   const clean = active.some((x) => x !== "interview");
   const kit = active.some((x) => ["kit", "vacancy", "journey"].includes(x));
+  const lastVisual = useRef(0);
+  function switchStyle(style: ResumeStyle) {
+    if (style === "ats") {
+      if (model !== 6) lastVisual.current = model;
+      pick(6);
+    }
+    if (style === "visual" && model === 6) pick(lastVisual.current);
+    setResumeStyle(style);
+  }
   function choose(n: number) {
+    if (model !== 6) lastVisual.current = model;
     pick(n);
     language(n === 7 ? 1 : 0);
     setResumeStyle(n === 6 ? "ats" : "visual");
@@ -414,7 +501,7 @@ export default function Home() {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [entitlement, setEntitlement] = useState<PlanId | null>(null);
-  const [resumeStyle, setResumeStyle] = useState<ResumeStyle>("ats");
+  const [resumeStyle, setResumeStyle] = useState<ResumeStyle>("visual");
   const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
   const [notice, setNotice] = useState("");
   const [photoChoice, setPhotoChoice] = useState<PhotoChoice>("no");
@@ -549,10 +636,10 @@ export default function Home() {
   }, [resume.role, smartSuggestions, autoObjective, autoSkills]);
 
   const progress = useMemo(() => {
-    const complete = Object.values(resume).filter((value) =>
-      value.trim(),
+    const complete = Object.keys(emptyResume).filter((key) =>
+      resume[key as keyof Resume]?.trim(),
     ).length;
-    return Math.round((complete / Object.keys(resume).length) * 100);
+    return Math.round((complete / Object.keys(emptyResume).length) * 100);
   }, [resume]);
 
   function update(field: keyof Resume, value: string, manual = true) {
@@ -784,7 +871,7 @@ export default function Home() {
       const href = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = href;
-      link.download = "ProntoDoc.pdf";
+      link.download = cvFilename(resume.name, lang);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -856,6 +943,11 @@ export default function Home() {
                   ))}
                 </select>
               </label>
+              <a href="#modelos">Comparar os oito modelos</a>
+              <small>
+                O idioma altera os títulos e o rodapé. O texto preenchido
+                permanece como você escreveu.
+              </small>
               <label>
                 Idioma dos títulos do PDF
                 <select
@@ -1132,6 +1224,24 @@ export default function Home() {
                 />
               </label>
 
+              <details className="pd-options">
+                <summary>Campos opcionais · {models[model][0]}</summary>
+                <p>
+                  Preencha apenas o que fizer sentido para a vaga. Cada modelo
+                  exibe seus próprios campos e mantém os demais guardados no
+                  editor.
+                </p>
+                {modelExtras[model].map((k) => (
+                  <label key={k}>
+                    {extraLabels[k][0]}
+                    <textarea
+                      rows={2}
+                      value={resume[k] ?? ""}
+                      onChange={(e) => update(k, e.target.value)}
+                    />
+                  </label>
+                ))}
+              </details>
               <fieldset className="smart-panel">
                 <legend>🎙️ Conte sua experiência por voz</legend>
                 <p>
@@ -1166,63 +1276,67 @@ export default function Home() {
                 )}
               </fieldset>
 
-              <fieldset className="smart-panel">
-                <legend>📷 Foto no currículo</legend>
-                <p>
-                  O padrão recomendado é sem foto. Use somente se a empresa
-                  pedir ou se você desejar uma apresentação visual.
-                </p>
-                <div className="choice-grid">
-                  <label>
-                    <input
-                      type="radio"
-                      name="photo"
-                      checked={photoChoice === "no"}
-                      onChange={() => setPhotoChoice("no")}
-                    />{" "}
-                    Sem foto <small>Recomendado para ATS</small>
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="photo"
-                      checked={photoChoice === "requested"}
-                      onChange={() => setPhotoChoice("requested")}
-                    />{" "}
-                    Empresa solicitou
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="photo"
-                      checked={photoChoice === "visual"}
-                      onChange={() => setPhotoChoice("visual")}
-                    />{" "}
-                    Currículo visual
-                  </label>
-                </div>
-                {photoChoice !== "no" && (
-                  <>
-                    <label className="upload-button">
-                      Tirar foto ou escolher da galeria
+              {model === 6 ? (
+                <p>O modelo ATS usa uma coluna e não inclui foto.</p>
+              ) : (
+                <fieldset className="smart-panel">
+                  <legend>📷 Foto no currículo</legend>
+                  <p>
+                    O padrão recomendado é sem foto. Use somente se a empresa
+                    pedir ou se você desejar uma apresentação visual.
+                  </p>
+                  <div className="choice-grid">
+                    <label>
                       <input
-                        type="file"
-                        accept="image/*"
-                        capture="user"
-                        onChange={handlePhoto}
-                      />
+                        type="radio"
+                        name="photo"
+                        checked={photoChoice === "no"}
+                        onChange={() => setPhotoChoice("no")}
+                      />{" "}
+                      Sem foto <small>Recomendado para ATS</small>
                     </label>
-                    {photoFeedback && (
-                      <p className="field-feedback">{photoFeedback}</p>
-                    )}
-                    <ul className="photo-guide">
-                      <li>Rosto e ombros centralizados</li>
-                      <li>Fundo claro e neutro</li>
-                      <li>Sem filtros ou outras pessoas</li>
-                    </ul>
-                  </>
-                )}
-              </fieldset>
+                    <label>
+                      <input
+                        type="radio"
+                        name="photo"
+                        checked={photoChoice === "requested"}
+                        onChange={() => setPhotoChoice("requested")}
+                      />{" "}
+                      Empresa solicitou
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name="photo"
+                        checked={photoChoice === "visual"}
+                        onChange={() => setPhotoChoice("visual")}
+                      />{" "}
+                      Currículo visual
+                    </label>
+                  </div>
+                  {photoChoice !== "no" && (
+                    <>
+                      <label className="upload-button">
+                        Tirar foto ou escolher da galeria
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="user"
+                          onChange={handlePhoto}
+                        />
+                      </label>
+                      {photoFeedback && (
+                        <p className="field-feedback">{photoFeedback}</p>
+                      )}
+                      <ul className="photo-guide">
+                        <li>Rosto e ombros centralizados</li>
+                        <li>Fundo claro e neutro</li>
+                        <li>Sem filtros ou outras pessoas</li>
+                      </ul>
+                    </>
+                  )}
+                </fieldset>
+              )}
 
               <fieldset id="vaga" className="smart-panel vacancy-panel">
                 <legend>✦ Currículo direcionado à vaga</legend>
@@ -1255,7 +1369,7 @@ export default function Home() {
                     <button
                       type="button"
                       className="secondary-button"
-                      onClick={() => setResumeStyle("vaga")}
+                      onClick={() => switchStyle("vaga")}
                     >
                       Priorizar cursos e habilidades correspondentes
                     </button>
@@ -1275,7 +1389,7 @@ export default function Home() {
                       ? "primary-button"
                       : "secondary-button"
                   }
-                  onClick={() => setResumeStyle("ats")}
+                  onClick={() => switchStyle("ats")}
                 >
                   Versão ATS
                 </button>
@@ -1286,7 +1400,7 @@ export default function Home() {
                       ? "primary-button"
                       : "secondary-button"
                   }
-                  onClick={() => setResumeStyle("visual")}
+                  onClick={() => switchStyle("visual")}
                 >
                   Versão visual
                 </button>
@@ -1298,7 +1412,7 @@ export default function Home() {
                         ? "primary-button"
                         : "secondary-button"
                     }
-                    onClick={() => setResumeStyle("vaga")}
+                    onClick={() => switchStyle("vaga")}
                   >
                     Para esta vaga
                   </button>
@@ -1347,9 +1461,7 @@ export default function Home() {
               {resumeStyle === "vaga" && (
                 <p>
                   Prévia da adaptação ·{" "}
-                  <button onClick={() => setResumeStyle("ats")}>
-                    Desfazer
-                  </button>
+                  <button onClick={() => switchStyle("ats")}>Desfazer</button>
                 </p>
               )}
               <ResumePreview generate={generate} />
@@ -1409,7 +1521,7 @@ export default function Home() {
                         ? "primary-button"
                         : "secondary-button"
                     }
-                    onClick={() => setResumeStyle(value as ResumeStyle)}
+                    onClick={() => switchStyle(value as ResumeStyle)}
                   >
                     {label}
                   </button>

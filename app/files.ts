@@ -1,3 +1,4 @@
+import { extraLabels, modelExtras, type Extra } from "../lib/templates";
 import { headings, models, sections, type Resume } from "../lib/career";
 export async function readFile(file: File) {
   if (file.size > 5e6) throw Error("O limite é 5 MB.");
@@ -127,13 +128,14 @@ type Alignment = "left" | "center" | "right";
 type Row = {
   text: string;
   size: number;
-  height: number;
-  ink: string;
-  bold: boolean;
-  heading?: boolean;
+  h: number;
+  bold?: boolean;
+  ink?: string;
+  title?: boolean;
   keep?: boolean;
+  tags?: { text: string; x: number; w: number }[];
+  serif?: boolean;
 };
-
 export async function resumePDF(
   r: Resume,
   m: number,
@@ -146,24 +148,39 @@ export async function resumePDF(
 ) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ format: "a4", unit: "mm", compress: true });
+  const [classic, exec, modern, junior, ops, academic, ats, intl] = models.map(
+    (_, i) => i === m,
+  );
   const color = models[m][1],
-    width = 174,
-    left = 18;
-  const lines = (
+    ink = ats ? "#141414" : "#23374b";
+  const left = ops ? 22 : 18,
+    right = 192;
+  const bodyLeft = intl ? 58 : junior ? 26 : left;
+  const maxWidth = right - bodyLeft;
+  if (ats) photo = "";
+  function font(pt: number, bold = false, serif = false) {
+    return doc
+      .setFont(serif ? "times" : "helvetica", bold ? "bold" : "normal")
+      .setFontSize(pt);
+  }
+  function lines(
     value: string,
     pt: number,
     bold: boolean,
     w: number,
-  ): string[] => {
-    doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(pt);
+    serif = false,
+  ): string[] {
+    font(pt, bold, serif);
     return value
       .split(/\r\n?|\n|\u2028|\u2029/)
       .flatMap((line) =>
-        line.trim() ? doc.splitTextToSize(line.trim(), w) : [""],
+        line.trim() ? doc.splitTextToSize(line.trim(), w - 1) : [""],
       );
-  };
-  const headerWidth = photo ? 143 : width;
-  let y = 21 + Math.max(-5, Math.min(11, layout.offsetY * 0.265));
+  }
+  const dark = exec || modern;
+  const headerWidth = right - left - (photo ? 31 : 0);
+  const start = 21 + Math.max(-5, Math.min(11, layout.offsetY * 0.265));
+  let y = start;
   const dx = Math.max(-7, Math.min(7, layout.offsetX * 0.265));
   const parts = r.name.trim().split(/[ \t]+/);
   const name =
@@ -172,90 +189,224 @@ export async function resumePDF(
         "\n" +
         parts.slice(layout.breakAfter).join(" ")
       : r.name;
+  const headers: {
+    value: string;
+    pt: number;
+    bold: boolean;
+    tint: string;
+    offset: number;
+    serif: boolean;
+  }[] = [];
   function header(
     value: string,
     pt: number,
     bold: boolean,
-    ink: string,
+    tint: string,
     offset = 0,
+    serif = false,
   ) {
     if (!value.trim()) return;
-    const w = headerWidth - Math.abs(offset);
-    for (const line of lines(value, pt, bold, w)) {
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
-      }
-      const origin = left + Math.max(0, offset);
-      doc
-        .setTextColor(ink)
-        .text(
-          line,
-          origin + (align === "left" ? 0 : align === "center" ? w / 2 : w),
-          y,
-          { align },
-        );
-      y += pt * 0.44;
-    }
+    for (const line of lines(
+      value,
+      pt,
+      bold,
+      headerWidth - Math.abs(offset),
+      serif,
+    ))
+      headers.push({ value: line, pt, bold, tint, offset, serif });
   }
-  if (photo) doc.addImage(photo, "JPEG", 168, 12, 23, 29);
-  header(name, Math.min(29, size * 0.56), true, color, dx);
-  header(r.role, 14, true, "#162e47");
+  header(
+    name,
+    Math.min(29, size * (exec || academic ? 0.62 : 0.56)),
+    true,
+    dark ? "#ffffff" : color,
+    dx,
+    exec || academic,
+  );
+  header(
+    r.role,
+    ats ? 12 : 14,
+    true,
+    exec ? "#f4d6a1" : modern ? "#c8fff0" : ops ? color : ink,
+  );
   header(
     [r.email, r.phone, r.city].filter(Boolean).join("   |   "),
     10.5,
     false,
-    "#42566a",
+    dark ? "#ffffff" : ink,
   );
-  y = Math.max(y, photo ? 45 : 0);
-  // Measure again after wrapping at each size. Never add a page just to fill space.
-  const measure = (pt: number, leading: number, gap: number) => {
+  const end = Math.max(
+    photo ? 44 : 0,
+    start + headers.reduce((v, h) => v + h.pt * 0.46, 0),
+  );
+  const band = Math.min(275, end + 2);
+  if (exec) {
+    doc.setFillColor(color).rect(0, 0, 210, band, "F");
+    doc.setFillColor("#c89d61").rect(0, band, 210, 1.1, "F");
+  } else if (modern) {
+    doc.setFillColor("#075953").roundedRect(8, 5, 194, band - 4, 5, 5, "F");
+    doc
+      .setFillColor("#6be1c6")
+      .roundedRect(15, 11, 1.4, band - 16, 0.7, 0.7, "F");
+  } else if (junior) {
+    doc.setFillColor("#f2eeff").rect(0, 0, 210, band, "F");
+    doc.setFillColor(color).roundedRect(90, band - 1, 30, 2, 1, 1, "F");
+  } else if (ops) {
+    doc.setFillColor("#fff2e6").rect(0, 0, 210, band, "F");
+    doc.setFillColor(color).rect(0, 0, 9, band, "F");
+  } else if (academic || intl) {
+    doc
+      .setDrawColor(color)
+      .setLineWidth(academic ? 0.6 : 1)
+      .line(left, band, right, band);
+    if (academic) doc.setLineWidth(0.2).line(left, band + 1, right, band + 1);
+  }
+  if (photo) doc.addImage(photo, "JPEG", 169, 11, 23, 29);
+  for (const h of headers) {
+    if (y > 269) {
+      doc.addPage();
+      y = 20;
+    }
+    const w = headerWidth - Math.abs(h.offset);
+    const x =
+      left +
+      Math.max(0, h.offset) +
+      (align === "left" ? 0 : align === "center" ? w / 2 : w);
+    font(h.pt, h.bold, h.serif)
+      .setTextColor(doc.getNumberOfPages() > 1 ? ink : h.tint)
+      .text(h.value, x, y, { align });
+    y += h.pt * 0.46;
+  }
+  y = Math.max(y, photo ? 44 : 0) + (classic || ats ? 0 : 4);
+  type Field = Extra | keyof typeof headings;
+  const extras = modelExtras[m];
+  const top: Extra[] = exec
+    ? ["summary"]
+    : ops
+      ? ["license", "ear", "travel", "availability"]
+      : [];
+  const fields: Field[] = [...top, ...sections(m)];
+  const insert = (key: Field, ...extra: Extra[]) =>
+    fields.splice(fields.indexOf(key) + 1, 0, ...extra);
+  if (academic)
+    insert("education", "projects", "research", "publications", "tutoring");
+  if (junior)
+    insert("education", "school", "volunteer", "activities", "awards");
+  if (exec) insert("experience", "results");
+  if (modern) insert("skills", "projects");
+  if (intl) insert("skills", "languages");
+  fields.push(...extras.filter((k) => !fields.includes(k)));
+  const labels = { ...headings, ...extraLabels };
+  function measure(pt: number, leading: number, gap: number) {
     const rows: Row[] = [];
-    for (const key of sections(m)) {
+    for (const key of fields) {
       const value = r[key];
-      if (!value.trim()) continue;
+      if (typeof value !== "string" || !value.trim()) continue;
+      const title = labels[key][lang];
+      const badge = ops && top.includes(key as Extra);
+      const titlePt = intl ? 10 : academic ? pt + 3 : ats ? pt + 1 : pt + 1.5;
+      const label = exec || intl || ops ? title.toUpperCase() : title;
+      if (badge) {
+        const text = title + " · " + value.trim();
+        for (const line of lines(text, pt, true, maxWidth - 10))
+          rows.push({
+            text: line,
+            size: pt,
+            h: pt * leading + 3,
+            bold: true,
+            ink: color,
+          });
+        continue;
+      }
+      const titles = intl ? lines(label, titlePt, true, 37) : [label];
       rows.push({
-        text: headings[key][lang],
-        size: pt + 2,
-        height: gap + 8,
+        text: titles.join("\n"),
+        size: titlePt,
+        h: gap + (intl ? 2 : 8),
+        title: true,
+        keep: true,
         ink: color,
         bold: true,
-        heading: true,
-        keep: true,
+        serif: academic,
       });
+      const from = rows.length;
+      if ((modern || academic || exec) && key === "skills") {
+        const tagPt = pt - 1;
+        font(tagPt, true);
+        let x = 0;
+        for (const skill of value
+          .split(/[,;\n\r]+/)
+          .map((t) => t.trim())
+          .filter(Boolean)) {
+          for (const t of lines(skill, tagPt, true, maxWidth - 8)) {
+            const w = doc.getTextWidth(t) + 7;
+            if (!x || x + w > maxWidth) {
+              rows.push({
+                text: "",
+                tags: [],
+                h: tagPt * 0.46 + 4,
+                size: tagPt,
+              });
+              x = 0;
+            }
+            rows[rows.length - 1].tags!.push({ text: t, x, w });
+            x += w + 2;
+          }
+        }
+        if (rows.length === from) rows.pop();
+        continue;
+      }
       let first = true;
-      for (const paragraph of value.trim().split(/\r\n?|\n|\u2028|\u2029/)) {
-        const t = paragraph.trim();
+      const work = [
+        "experience",
+        "projects",
+        "school",
+        "research",
+        "volunteer",
+        "informal",
+        "tutoring",
+      ].includes(key);
+      for (const para of value.trim().split(/\r\n?|\n|\u2028|\u2029/)) {
+        const t = para.trim();
         const bullet = /^[•*–—-]\s*/.test(t);
         const period =
-          key === "experience" &&
+          work &&
           !bullet &&
           /^(?:(?:período|de)\s*:?\s*)?(?:(?:[a-zA-ZçÇéÉ]{3,12}\.?\s+(?:de\s+)?)|(?:\d{1,2}[./-]))?(?:19|20)\d{2}\b/.test(
             t,
           );
-        const job =
-          key === "experience" &&
+        const study =
+          (academic || junior) &&
+          key === "education" &&
           !!t &&
-          !bullet &&
-          !period &&
-          (first || /\s[–—|\-]\s/.test(t));
-        const bold = job || period;
-        const size = period ? pt - 1 : job ? pt + 0.5 : pt;
-        for (const text of lines(t, size, bold, width)) {
+          (first ||
+            /^(bacharelado|licenciatura|técnico|graduação|ensino |mestrado|doutorado|bachelor|master|technical diploma)/i.test(
+              t,
+            ));
+        const job =
+          work && !!t && !bullet && !period && (first || /\s[–—|\-]\s/.test(t));
+        const bold = job || period || study;
+        const size = period ? pt - 1 : job || study ? pt + 0.4 : pt;
+        for (const line of lines(t, size, bold, maxWidth)) {
           rows.push({
-            text,
+            text: line,
             size,
-            height: text ? size * leading : pt * leading * 0.65,
-            ink: period ? color : job ? "#172b40" : "#223048",
+            h: line ? size * leading : pt * leading * 0.72,
             bold,
             keep: bold,
+            ink: period || study ? color : ink,
           });
         }
         first = !t;
       }
+      if (intl && rows.length > from)
+        rows[rows.length - 1].h += Math.max(
+          0,
+          titles.length * 4.3 - rows.slice(from).reduce((s, v) => s + v.h, 0),
+        );
     }
     return rows;
-  };
+  }
   let rows: Row[] = [];
   for (const [pt, leading, gap] of [
     [13, 0.57, 11],
@@ -263,41 +414,99 @@ export async function resumePDF(
     [12, 0.51, 7],
     [11.5, 0.48, 6],
     [11, 0.46, 5],
+    [10.5, 0.44, 4.5],
   ]) {
     rows = measure(pt, leading, gap);
-    if (y + rows.reduce((sum, row) => sum + row.height, 0) <= 277) break;
+    const endY = y + rows.reduce((s, v) => s + v.h, 0);
+    if (endY <= 277) {
+      const headings = rows.filter((v) => v.title);
+      const more = Math.min(
+        junior ? 7 : 3,
+        Math.max(0, 254 - endY) / Math.max(1, headings.length),
+      );
+      headings.forEach((v) => (v.h += more));
+      break;
+    }
   }
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    let required = row.height;
+    let need = row.h;
     for (let j = i; rows[j]?.keep && rows[j + 1] && j < i + 3; j++)
-      required += rows[j + 1].height;
-    if (y + required > 277) {
+      need += rows[j + 1].h;
+    if (y + need > 277) {
       doc.addPage();
       y = 18;
+      if (!row.title && !row.tags && !row.text) continue;
     }
-    if (row.heading) {
-      y += row.height - 8;
-      doc
-        .setDrawColor(color)
-        .setLineWidth(0.32)
-        .line(left, y - 6, 192, y - 6);
+    let x = bodyLeft;
+    if (row.title) {
+      y += row.h - (intl ? 0 : 8);
+      doc.setDrawColor(color).setFillColor(color);
+      if (classic) doc.setLineWidth(0.32).line(left, y - 6, right, y - 6);
+      if (exec || academic) {
+        const start =
+          left + font(row.size, true, academic).getTextWidth(row.text) + 4;
+        if (start < right)
+          doc
+            .setDrawColor(exec ? "#c89d61" : "#a8b9cb")
+            .setLineWidth(0.35)
+            .line(start, y - 1.5, right, y - 1.5);
+      }
+      if (modern) {
+        doc.roundedRect(left, y - 4.6, 2, 5.5, 0.8, 0.8, "F");
+        x += 5;
+      }
+      if (junior) {
+        doc.circle(left + 1, y - 1.5, 1.65, "F");
+        doc.setDrawColor("#ddcffb").line(left + 1, y + 2, left + 1, y + 6);
+      }
+      if (ops) {
+        doc
+          .setFillColor("#fcead9")
+          .rect(left - 4, y - 5.4, maxWidth + 4, 7.2, "F");
+        doc.setFillColor(color).rect(left - 4, y - 5.4, 1.5, 7.2, "F");
+      }
+      if (intl) {
+        x = left;
+        doc
+          .setDrawColor("#d5dfed")
+          .setLineWidth(0.25)
+          .line(left, y - 5.5, right, y - 5.5);
+      }
     }
-    doc
-      .setFont("helvetica", row.bold ? "bold" : "normal")
-      .setTextColor(row.ink)
-      .setFontSize(row.size);
-    if (row.text) doc.text(row.text, left, y);
-    y += row.heading ? 8 : row.height;
+    if (row.tags) {
+      for (const tag of row.tags) {
+        doc
+          .setFillColor(modern ? "#def6f0" : exec ? "#f3eee6" : "#eaf0fa")
+          .roundedRect(x + tag.x, y - 5.1, tag.w, row.h - 1.7, 1.7, 1.7, "F");
+        font(row.size, true)
+          .setTextColor(color)
+          .text(tag.text, x + tag.x + 3.5, y);
+      }
+    } else if (row.text)
+      font(row.size, row.bold, row.serif)
+        .setTextColor(row.ink || ink)
+        .text(row.text, x, y);
+    y += row.title ? (intl ? 0 : 8) : row.h;
   }
   const count = doc.getNumberOfPages();
   for (let page = 1; page <= count; page++) {
     doc.setPage(page);
-    doc.setFillColor(color).rect(0, 0, 210, 2, "F");
-    doc.setDrawColor("#d6e0ea").setLineWidth(0.25).line(left, 282, 192, 282);
-    doc.setFont("helvetica", "normal").setFontSize(9).setTextColor("#63768a");
-    if (free) doc.text("PRONTODOC GRÁTIS", left, 288);
-    doc.text(page + " / " + count, 192, 288, { align: "right" });
+    if (classic) doc.setFillColor(color).rect(0, 0, 210, 2, "F");
+    if (ops) doc.setFillColor(color).rect(0, 0, 3, 297, "F");
+    if (!ats)
+      doc
+        .setDrawColor("#d6e0ea")
+        .setLineWidth(0.25)
+        .line(left, 282, right, 282);
+    font(9).setTextColor(ats ? "#333333" : "#63768a");
+    if (free)
+      doc.text(
+        ["PRONTODOC GRÁTIS", "PRONTODOC FREE", "PRONTODOC GRATIS"][lang],
+        left,
+        288,
+      );
+    doc.text(page + " / " + count, right, 288, { align: "right" });
   }
   return doc.output("blob");
 }

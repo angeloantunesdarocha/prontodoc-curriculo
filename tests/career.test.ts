@@ -564,3 +564,38 @@ test("PDF A4 mantém os três cursos em linhas distintas e pagina experiências 
     }
   }
 });
+import { cvFilename } from "../lib/templates";
+test("Oito layouts, texto extraível e rodapé por idioma", async () => {
+  assert.equal(cvFilename("João Sá", 0), "Joao_Sa_Curriculo.pdf");
+  for (let m = 0; m < 8; m++)
+    for (let l = 0; l < 3; l++) {
+      const file = await resumePDF(
+        { ...cv, license: "CNH D", courses: "Python\nGitHub" },
+        m,
+        l,
+        true,
+        "",
+        38,
+        "center",
+        { offsetX: 0, offsetY: 0, breakAfter: 0 },
+      );
+      const pdf = await getDocumentProxy(
+        new Uint8Array(await file.arrayBuffer()),
+      );
+      try {
+        const page = await pdf.getPage(1);
+        const text = (await page.getTextContent()).items
+          .map((i) => ("str" in i ? i.str : ""))
+          .join(" ");
+        assert.ok(
+          text.includes(
+            ["PRONTODOC GRÁTIS", "PRONTODOC FREE", "PRONTODOC GRATIS"][l],
+          ),
+        );
+        assert.ok(text.includes("Python") && text.includes("GitHub"));
+        assert.equal(text.includes("CNH D"), m === 4);
+      } finally {
+        await pdf.cleanup();
+      }
+    }
+});

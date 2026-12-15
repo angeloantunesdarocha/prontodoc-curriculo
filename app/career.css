@@ -347,3 +347,77 @@
 .pd-stack article {
   margin-top: 24px;
 }
+.pd-grid .pd-template-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 3px 15px #10244520;
+  margin-bottom: 14px;
+}
+.pd-options {
+  padding: 16px;
+  border: 1px solid #bdd2da;
+  border-radius: 14px;
+  background: #f6fafc;
+  color: #16324b;
+}
+.pd-options summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.pd-options label {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+dialog.pd-zoom {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  border: 0;
+  padding: 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: #e1e8ee;
+  color: #fff;
+}
+.pd-zoom[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pd-zoom > div {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(3px, 1vw, 12px);
+  padding: 8px 0;
+  flex-wrap: wrap;
+  background: #102445;
+}
+.pd-zoom button {
+  border: 0;
+  padding: 9px;
+  min-width: 34px;
+  background: white;
+  color: #102445;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.pd-zoom button:disabled {
+  opacity: 0.5;
+}
+.pd-zoom > section {
+  overflow: auto;
+  flex: 1;
+  color: #102445;
+}
+.pd-zoom canvas {
+  margin: auto;
+  max-width: none;
+  background: white;
+}
+body:has(.pd-zoom[open]) {
+  overflow: hidden;
+}

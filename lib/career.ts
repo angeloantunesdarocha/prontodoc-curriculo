@@ -1,3 +1,4 @@
+import type { Extra } from "./templates";
 export type Resume = Record<
   | "name"
   | "role"
@@ -10,12 +11,13 @@ export type Resume = Record<
   | "education"
   | "courses",
   string
->;
+> &
+  Partial<Record<Extra, string>>;
 export const models = [
   [
     "Profissional",
     "#145aa1",
-    "Objetivo e experiência",
+    "Clássico com divisórias azuis",
     "experience education courses skills",
   ],
   [
@@ -51,13 +53,13 @@ export const models = [
   [
     "ATS",
     "#181818",
-    "Uma coluna, sem foto",
+    "Texto simples, sem foto",
     "experience education skills courses",
   ],
   [
     "Internacional",
     "#254994",
-    "Títulos em inglês",
+    "Resumo em estilo internacional",
     "skills experience education courses",
   ],
 ];

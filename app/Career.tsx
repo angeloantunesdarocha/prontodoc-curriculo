@@ -82,13 +82,20 @@ export function Landing({
           Troque o modelo a qualquer momento. Seus dados continuam no editor.
         </p>
         <div className="pd-grid">
-          {models.map(([name, color, desc], i) => (
+          {models.map(([name, , desc], i) => (
             <button
               key={name}
               aria-pressed={i === model}
               onClick={() => choose(i)}
             >
-              <span className="pd-mini" style={{ borderTopColor: color }} />
+              <img
+                className="pd-template-thumb"
+                src={`/modelos/cv-${i}.webp`}
+                width={320}
+                height={452}
+                alt=""
+                loading="lazy"
+              />
               <strong>{name}</strong>
               <small>{desc}</small>
             </button>
