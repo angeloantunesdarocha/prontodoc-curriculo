@@ -383,3 +383,66 @@ test("distingue limite do provedor, saída truncada, JSON inválido e resposta c
     process.env = env;
   }
 });
+
+test("Gemini usa apenas a chave de prévia, sem alternar de provedor", async () => {
+  const env = process.env,
+    original = globalThis.fetch;
+  try {
+    process.env = {
+      ...env,
+      VERCEL_ENV: "preview",
+      PRONTODOC_GEMINI_FREE_KEY: "fake",
+    };
+    let calls = 0;
+    globalThis.fetch = async (url, init) => {
+      calls++;
+      assert.equal(
+        String(url),
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      );
+      assert.equal(
+        new Headers(init?.headers).get("authorization"),
+        "Bearer fake",
+      );
+      assert.equal(
+        JSON.parse(String(init?.body)).model,
+        "gemini-3.1-flash-lite",
+      );
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                feedback: "Claro",
+                exemplo: "Ouvi",
+                pergunta: "Quando?",
+              }),
+            },
+          },
+        ],
+      });
+    };
+    const req = () =>
+      new Request("https://example.org/api/coach/trial", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://example.org",
+          "x-vercel-forwarded-for": "demo2",
+        },
+        body: JSON.stringify({
+          question: "Como?",
+          answer: "Ouvi o cliente",
+          consent: true,
+        }),
+      });
+    assert.equal((await (await availability()).json()).google, true);
+    assert.equal((await (await trial(req())).json()).feedback, "Claro");
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await trial(req())).status, 404);
+    assert.equal(calls, 1);
+  } finally {
+    process.env = env;
+    globalThis.fetch = original;
+  }
+});

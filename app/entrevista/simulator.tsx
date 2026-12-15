@@ -141,6 +141,8 @@ function browserMaleVoice() {
 }
 
 const reasons: Record<string, string> = {
+  card_required:
+    "A Vercel exige verificação com cartão para liberar esta IA. A compra de perguntas não resolve esse bloqueio.",
   gateway_401: "A credencial da IA não foi aceita.",
   gateway_403: "O provedor recusou o acesso ao modelo.",
   gateway_402: "O provedor não liberou o uso gratuito.",
@@ -207,6 +209,7 @@ export default function InterviewSimulator() {
   const [availability, setAvailability] = useState({
     preview: false,
     available: false,
+    google: false,
   });
   useEffect(() => {
     fetch("/api/coach/trial")
@@ -654,7 +657,10 @@ export default function InterviewSimulator() {
             </p>
             {availability.preview && (
               <div className="pd-stack" style={{ marginBottom: 18 }}>
-                <strong>Teste de IA gratuita · NVIDIA Nemotron</strong>
+                <strong>
+                  Teste de IA gratuita ·{" "}
+                  {availability.google ? "Google Gemini" : "NVIDIA Nemotron"}
+                </strong>
                 {availability.available ? (
                   <label>
                     <input
