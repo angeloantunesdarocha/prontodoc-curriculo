@@ -1,4 +1,5 @@
 "use client";
+import { validWorkspace } from "../lib/workspace";
 import { createClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import type { Store } from "./Workspace";
@@ -11,12 +12,19 @@ export default function Cloud({
   save,
 }: {
   data: Store;
-  save: (x: Store) => void;
+  save: (x: Store) => boolean;
 }) {
   const [id, user] = useState("");
   const [email, set] = useState("");
   const [msg, tell] = useState("");
+  const [options, configure] = useState({ email: false, google: false });
+  const [busy, wait] = useState(false);
   useEffect(() => {
+    if (db)
+      fetch("/api/account-options")
+        .then((r) => r.json())
+        .then(configure)
+        .catch(() => tell("Conexão indisponível."));
     const sub = db?.auth.onAuthStateChange((_, s) => user(s?.user.id || ""));
     return () => sub?.data.subscription.unsubscribe();
   }, []);
@@ -38,26 +46,30 @@ export default function Cloud({
       )
     )
       return;
-    const table = db.from("career_workspace");
-    const result = upload
-      ? await table.upsert({ owner: id, payload: data })
-      : await table.select("payload").eq("owner", id).single();
-    if (result.error)
-      return tell(
-        "Não foi possível sincronizar. Verifique a conexão e se há uma cópia salva.",
-      );
-    if (!upload) {
-      const p = result.data?.payload;
-      if (
-        !p ||
-        !Array.isArray(p.docs) ||
-        !Array.isArray(p.jobs) ||
-        !Array.isArray(p.history)
-      )
-        return tell("Cópia inválida.");
-      save(p);
+    wait(true);
+    try {
+      if (upload && !validWorkspace(data))
+        return tell("Verifique os dados locais antes de enviar.");
+      const table = db.from("career_workspace");
+      const result = upload
+        ? await table.upsert({ owner: id, payload: data })
+        : await table.select("payload").eq("owner", id).single();
+      if (result.error)
+        return tell(
+          "Não foi possível sincronizar. Verifique a conexão e se há uma cópia salva.",
+        );
+      if (!upload) {
+        const p = result.data?.payload;
+        if (!validWorkspace(p))
+          return tell("Cópia inválida. Seus arquivos foram mantidos.");
+        if (!save(p)) return tell("Não foi possível restaurar a cópia.");
+      }
+      tell("Cópia atualizada.");
+    } catch {
+      tell("Falha na conexão. Tente novamente.");
+    } finally {
+      wait(false);
     }
-    tell("Cópia atualizada.");
   }
   return (
     <div className="pd-stack">
@@ -67,45 +79,68 @@ export default function Cloud({
       </p>
       {id ? (
         <div className="pd-actions">
-          <button onClick={() => sync(true)}>Salvar na nuvem</button>
-          <button onClick={() => sync(false)}>Restaurar da nuvem</button>
+          <button disabled={busy} onClick={() => sync(true)}>
+            Salvar na nuvem
+          </button>
+          <button disabled={busy} onClick={() => sync(false)}>
+            Restaurar da nuvem
+          </button>
           <button onClick={() => db.auth.signOut()}>Sair</button>
         </div>
       ) : (
         <>
-          <input
-            type="email"
-            aria-label="E-mail da conta"
-            value={email}
-            onChange={(e) => set(e.target.value)}
-          />
-          <button
-            className="secondary-button"
-            onClick={async () => {
-              const { error } = await db.auth.signInWithOtp({
-                email,
-                options: { emailRedirectTo: redirectTo },
-              });
-              tell(
-                error
-                  ? "Não foi possível entrar."
-                  : "Confira seu e-mail neste navegador.",
-              );
-            }}
-          >
-            Receber link por e-mail
-          </button>
-          <button
-            className="secondary-button"
-            onClick={() =>
-              db.auth.signInWithOAuth({
-                provider: "google",
-                options: { redirectTo },
-              })
-            }
-          >
-            Entrar com Google
-          </button>
+          {!options.email && !options.google && (
+            <p>
+              Login indisponível no momento. Seus documentos locais continuam
+              disponíveis.
+            </p>
+          )}
+          {options.email && (
+            <>
+              {" "}
+              <input
+                type="email"
+                aria-label="E-mail da conta"
+                value={email}
+                onChange={(e) => set(e.target.value)}
+              />
+              <button
+                className="secondary-button"
+                disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())}
+                onClick={async () => {
+                  wait(true);
+                  try {
+                    const { error } = await db.auth.signInWithOtp({
+                      email: email.trim(),
+                      options: { emailRedirectTo: redirectTo },
+                    });
+                    tell(
+                      error
+                        ? "Não foi possível entrar."
+                        : "Confira seu e-mail neste navegador.",
+                    );
+                  } finally {
+                    wait(false);
+                  }
+                }}
+              >
+                Receber link por e-mail
+              </button>
+            </>
+          )}
+          {options.google && (
+            <button
+              className="secondary-button"
+              onClick={() =>
+                db.auth.signInWithOAuth({
+                  provider: "google",
+                  options: { redirectTo },
+                })
+              }
+            >
+              Entrar com Google
+            </button>
+          )}
         </>
       )}
       <span role="status">{msg}</span>

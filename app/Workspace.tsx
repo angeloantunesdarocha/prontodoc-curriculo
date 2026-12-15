@@ -51,13 +51,23 @@ export default function Workspace({
     }
   }, []);
   function save(next: Store) {
+    const backup = new Map<string, string | null>();
     try {
-      for (const key of ["docs", "jobs", "history"] as const)
+      for (const key of ["docs", "jobs", "history"] as const) {
+        backup.set("pd-" + key, localStorage.getItem("pd-" + key));
         localStorage.setItem("pd-" + key, JSON.stringify(next[key]));
+      }
       set(next);
       tell("Salvo neste aparelho.");
+      return true;
     } catch {
+      try {
+        for (const [k, v] of backup)
+          if (v === null) localStorage.removeItem(k);
+          else localStorage.setItem(k, v);
+      } catch {}
       tell("Espaço insuficiente para salvar.");
+      return false;
     }
   }
   const date = new Date().toLocaleDateString("pt-BR");

@@ -91,3 +91,77 @@ test("checkout e confirmação com provedor simulado", async () => {
     else process.env.MERCADO_PAGO_ACCESS_TOKEN = token;
   }
 });
+
+import { validWorkspace } from "../lib/workspace";
+import { GET as options } from "../app/api/account-options/route";
+import { POST as coach } from "../app/api/coach/route";
+test("restauração rejeita cópias incompletas", () => {
+  const good = {
+    jobs: [],
+    docs: [{ cv, date: "hoje", letter: "" }],
+    history: [],
+  };
+  assert.equal(validWorkspace(good), true);
+  assert.equal(validWorkspace({ ...good, docs: [{ cv: {} }] }), false);
+  assert.equal(
+    validWorkspace({
+      ...good,
+      history: [{ date: "hoje", role: "RH", score: 101 }],
+    }),
+    false,
+  );
+  assert.equal(validWorkspace({ ...good, jobs: [null] }), false);
+});
+test("provedores de login e revisão com IA simulados", async () => {
+  const original = globalThis.fetch;
+  const env = process.env;
+  process.env = {
+    ...env,
+    VERCEL_ENV: "test",
+    OPENAI_API_KEY: "mock",
+    MERCADO_PAGO_ACCESS_TOKEN: "mock",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.org",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock",
+  };
+  try {
+    globalThis.fetch = async () =>
+      Response.json({ external: { email: true, google: false } });
+    assert.deepEqual(await (await options()).json(), {
+      email: true,
+      google: false,
+    });
+    const { sign } = await import("../lib/access");
+    const req = (cookie: string) =>
+      new Request("https://example.org/api/coach", {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({ answer: "Organizei os pedidos da loja." }),
+      });
+    assert.equal((await coach(req(""))).status, 403);
+    const proof = "pd_interview=123." + sign("interview.123");
+    const output = {
+      feedback: "Inclua o resultado",
+      exemplo: "Organizei os pedidos",
+      pergunta: "Qual foi o resultado?",
+    };
+    globalThis.fetch = async (url) =>
+      String(url).includes("mercadopago")
+        ? Response.json({
+            id: 123,
+            status: "approved",
+            currency_id: "BRL",
+            transaction_amount: 9.9,
+            external_reference:
+              "prontodoc_interview_00000000-0000-0000-0000-000000000000",
+          })
+        : Response.json({
+            choices: [{ message: { content: JSON.stringify(output) } }],
+          });
+    assert.deepEqual(await (await coach(req(proof))).json(), output);
+    process.env.VERCEL_ENV = "preview";
+    assert.equal((await coach(req(proof))).status, 503);
+  } finally {
+    globalThis.fetch = original;
+    process.env = env;
+  }
+});
