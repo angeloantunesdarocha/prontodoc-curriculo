@@ -128,9 +128,18 @@ export function parseCV(raw: string) {
       !part.includes("@") && !/\d{4,}/.test(part) && /[\p{L}]{2,}/u.test(part),
     );
     if (city) result.city = city.trim().slice(0, 90);
+    if (!result.city) {
+      const nearby = rows.slice(contactIndex + 1, contactIndex + 5);
+      const separate = nearby.find((row) =>
+        /^[\p{L}][\p{L}\s.'-]{1,70}\s*[–-]\s*[A-Z]{2}$/u.test(row),
+      );
+      if (separate) result.city = separate;
+    }
   }
   let key: keyof typeof headings | undefined;
   for (const row of rows.slice(1)) {
+    if (/^PRONTODOC (?:GRÁTIS|GRATIS|FREE)$/i.test(row) || /^\d+\s*\/\s*\d+$/.test(row))
+      continue;
     const found = Object.keys(headings).find((k) =>
       headings[k as keyof typeof headings].some(
         (h) => words(row)[0] === words(h)[0] && row.length < 32,
