@@ -26,6 +26,7 @@ export default function Workspace({
   const [orders, purchases] = useState<string[]>([]);
   const [job, change] = useState("");
   const [note, tell] = useState("");
+  const [pendingVersion, setPendingVersion] = useState<Snapshot | null>(null);
   const [open, show] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(location.search).has("conta")) {
@@ -132,15 +133,40 @@ export default function Workspace({
           <p>{d.letter}</p>
           <button
             className="secondary-button"
-            onClick={() => {
-              if (confirm("Substituir o rascunho pela versão salva?"))
-                restore(d.cv);
-            }}
+            onClick={() => setPendingVersion(d)}
           >
             Abrir versão
           </button>
         </details>
       ))}
+      {pendingVersion && (
+        <div role="alert" className="smart-panel">
+          <strong>Substituir o rascunho pela versão salva?</strong>
+          <p>
+            Abrir {pendingVersion.cv.name} substituirá os dados atuais do editor
+            neste aparelho. As versões salvas e a cópia na nuvem permanecerão.
+          </p>
+          <div className="pd-actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                restore(pendingVersion.cv);
+                setPendingVersion(null);
+              }}
+            >
+              Confirmar abertura
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setPendingVersion(null)}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
       <details>
         <summary>Minhas candidaturas ({data.jobs.length})</summary>
         <form
