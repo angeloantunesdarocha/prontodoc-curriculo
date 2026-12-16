@@ -106,26 +106,34 @@ export function criteria(r: Resume) {
   ] as const;
 }
 export function parseCV(raw: string) {
-  const rows = raw
+  // PDF text extraction can join the footer to the last sentence without a line break.
+  const cleaned = raw
+    .replace(/\s*PRONTODOC\s+(?:GRÁTIS|GRATIS|FREE)\s*\d+\s*\/\s*\d+\s*$/i, "")
+    .replace(/\bedomínio\b/gi, "e domínio");
+  const rows = cleaned
     .split(/\r?\n/)
     .map((x) => x.trim())
     .filter(Boolean);
   const result: Partial<Resume> = {
     name: rows[0]?.slice(0, 90) || "",
-    email: raw.match(/[\w.+-]+@[\w.-]+\.\w+/)?.[0] || "",
-    phone: raw.match(/(?:\+55 *)?\(?\d\d\)? *\d{4,5}[ -]?\d{4}/)?.[0] || "",
+    email: cleaned.match(/[\w.+-]+@[\w.-]+\.\w+/)?.[0] || "",
+    phone: cleaned.match(/(?:\+55 *)?\(?\d\d\)? *\d{4,5}[ -]?\d{4}/)?.[0] || "",
   };
   // The generated document starts with name, role and a contact line.
   // Only infer these fields from that header, never from later job history.
-  const contactIndex = rows.findIndex((row, index) =>
-    index > 0 && index < 5 && row.includes(result.email || "\u0000"),
+  const contactIndex = rows.findIndex(
+    (row, index) =>
+      index > 0 && index < 5 && row.includes(result.email || "\u0000"),
   );
   if (contactIndex > 1 && rows[contactIndex - 1].length <= 90)
     result.role = rows[contactIndex - 1];
   if (contactIndex >= 0) {
     const parts = rows[contactIndex].split(/\s*[|•]\s*/);
-    const city = parts.find((part) =>
-      !part.includes("@") && !/\d{4,}/.test(part) && /[\p{L}]{2,}/u.test(part),
+    const city = parts.find(
+      (part) =>
+        !part.includes("@") &&
+        !/\d{4,}/.test(part) &&
+        /[\p{L}]{2,}/u.test(part),
     );
     if (city) result.city = city.trim().slice(0, 90);
     if (!result.city) {
@@ -138,7 +146,10 @@ export function parseCV(raw: string) {
   }
   let key: keyof typeof headings | undefined;
   for (const row of rows.slice(1)) {
-    if (/^PRONTODOC (?:GRÁTIS|GRATIS|FREE)$/i.test(row) || /^\d+\s*\/\s*\d+$/.test(row))
+    if (
+      /^PRONTODOC (?:GRÁTIS|GRATIS|FREE)$/i.test(row) ||
+      /^\d+\s*\/\s*\d+$/.test(row)
+    )
       continue;
     const found = Object.keys(headings).find((k) =>
       headings[k as keyof typeof headings].some(

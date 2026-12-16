@@ -838,3 +838,15 @@ test("Vaga separa potencial e pontuação, sem adicionar competências", () => {
     0,
   );
 });
+test("importação de PDF preserva habilidades quando rodapé vem colado", () => {
+  const source =
+    "Carlos Eduardo da Silva Santos\nAssistente Administrativo\n" +
+    "carlos.teste@example.com | (38) 99999-0000 | Janaúba – MG\n" +
+    "Habilidades\nOrganização, comunicação, liderança, trabalho em equipe, resolução de problemas edomínio do pacote Office.PRONTODOC GRÁTIS 1 / 1";
+  const result = parseCV(source);
+  assert.equal(
+    result.skills,
+    "Organização, comunicação, liderança, trabalho em equipe, resolução de problemas e domínio do pacote Office.",
+  );
+  assert.equal(result.city, "Janaúba – MG");
+});
