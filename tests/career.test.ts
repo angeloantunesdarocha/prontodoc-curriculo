@@ -853,4 +853,9 @@ test("importação de PDF preserva habilidades quando rodapé vem colado", () =>
     const variant = parseCV(source.replace("edomínio", joined));
     assert.equal(variant.skills, result.skills);
   }
+  const wrapped = source.replace(
+    "edomínio do pacote Office.PRONTODOC",
+    "e\n domínio do pacote Office.\nPRONTODOC",
+  );
+  assert.equal(parseCV(wrapped).skills, result.skills);
 });

@@ -109,6 +109,9 @@ export function parseCV(raw: string) {
   // PDF text extraction can join the footer to the last sentence without a line break.
   const cleaned = raw
     .replace(/\s*PRONTODOC\s+(?:GRÁTIS|GRATIS|FREE)\s*\d+\s*\/\s*\d+\s*$/i, "")
+    // PDF extraction may wrap a sentence after the conjunction. Keep an
+    // actual space before assembling the skills field into the editor.
+    .replace(/\be[ \t]*\r?\n[ \t]*dom[ií]nio\b/giu, "e domínio")
     .replace(/e[\u200b-\u200d\ufeff]*dom[ií]nio/giu, "e domínio");
   const rows = cleaned
     .split(/\r?\n/)
