@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { documentPDF } from "../files";
+import { combineSpeechResults } from "../../lib/speech";
 type PlanId = "pdf" | "versions" | "kit" | "interview" | "vacancy" | "journey";
 type Mode =
   | "primeiro"
@@ -432,11 +433,9 @@ export default function InterviewSimulator() {
     recognition.lang = "pt-BR";
     recognition.continuous = true;
     recognition.interimResults = false;
+    const beforeRecording = answer;
     recognition.onresult = (event) => {
-      const text = Array.from(event.results)
-        .map((result) => result[0].transcript)
-        .join(" ");
-      setAnswer((current) => `${current} ${text}`.trim());
+      setAnswer(combineSpeechResults(beforeRecording, event.results));
     };
     recognition.onend = () => setRecording(false);
     recognition.onerror = () => {

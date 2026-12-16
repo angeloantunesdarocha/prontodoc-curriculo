@@ -5,6 +5,23 @@ import { isPlanId } from "../lib/plans";
 import { POST } from "../app/api/checkout/route";
 import { GET } from "../app/api/orders/status/route";
 import { verified } from "../lib/access";
+import { combineSpeechResults } from "../lib/speech";
+test("transcrição cumulativa não repete o começo da resposta", () => {
+  const first = [{ 0: { transcript: "Organizei documentos" } }];
+  const next = [
+    first[0],
+    { 0: { transcript: "e acompanhei pedidos de clientes" } },
+  ];
+  assert.equal(combineSpeechResults("", first), "Organizei documentos");
+  assert.equal(
+    combineSpeechResults("", next),
+    "Organizei documentos e acompanhei pedidos de clientes",
+  );
+  assert.equal(
+    combineSpeechResults("Resposta inicial", next),
+    "Resposta inicial Organizei documentos e acompanhei pedidos de clientes",
+  );
+});
 const cv = {
   name: "Teste",
   email: "test@example.org",

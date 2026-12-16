@@ -20,6 +20,7 @@ import {
   cvFilename,
 } from "../lib/templates";
 import { resumePDF } from "./files";
+import { combineSpeechResults } from "../lib/speech";
 type NameAlignment = "left" | "center" | "right";
 
 type NameLayout = {
@@ -754,11 +755,9 @@ export default function Home() {
     recognition.lang = "pt-BR";
     recognition.continuous = true;
     recognition.interimResults = false;
+    const beforeRecording = audioText;
     recognition.onresult = (event) => {
-      const text = Array.from(event.results)
-        .map((result) => result[0].transcript)
-        .join(" ");
-      setAudioText((current) => `${current} ${text}`.trim());
+      setAudioText(combineSpeechResults(beforeRecording, event.results));
     };
     recognition.onend = () => setRecording(false);
     recognition.onerror = () => {
