@@ -109,7 +109,7 @@ export function parseCV(raw: string) {
   // PDF text extraction can join the footer to the last sentence without a line break.
   const cleaned = raw
     .replace(/\s*PRONTODOC\s+(?:GRÁTIS|GRATIS|FREE)\s*\d+\s*\/\s*\d+\s*$/i, "")
-    .replace(/\bedomínio\b/gi, "e domínio");
+    .replace(/e[\u200b-\u200d\ufeff]*dom[ií]nio/giu, "e domínio");
   const rows = cleaned
     .split(/\r?\n/)
     .map((x) => x.trim())

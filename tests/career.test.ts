@@ -849,4 +849,8 @@ test("importação de PDF preserva habilidades quando rodapé vem colado", () =>
     "Organização, comunicação, liderança, trabalho em equipe, resolução de problemas e domínio do pacote Office.",
   );
   assert.equal(result.city, "Janaúba – MG");
+  for (const joined of ["edomínio", "e\u200bdomínio", "edominio"]) {
+    const variant = parseCV(source.replace("edomínio", joined));
+    assert.equal(variant.skills, result.skills);
+  }
 });
