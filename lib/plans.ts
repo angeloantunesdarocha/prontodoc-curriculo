@@ -1,20 +1,21 @@
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  "https://prontodoc-curriculo.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://prontodoc-curriculo.vercel.app"
 ).replace(/\/+$/, "");
 
 export const plans = {
   pdf: {
     id: "pdf",
     title: "ProntoDoc — PDF Profissional",
-    description: "Currículo profissional em PDF, pronto para enviar às empresas",
+    description:
+      "Currículo profissional em PDF, pronto para enviar às empresas",
     amount: 4.9,
     fallbackUrl: "https://mpago.la/1A5QAR6",
   },
   versions: {
     id: "versions",
     title: "ProntoDoc — 3 versões do currículo",
-    description: "Três versões profissionais adaptadas para diferentes oportunidades",
+    description:
+      "Três versões profissionais adaptadas para diferentes oportunidades",
     amount: 9.9,
     fallbackUrl: "https://mpago.la/1uaXJCr",
   },
@@ -34,8 +35,9 @@ export const plans = {
   },
   vacancy: {
     id: "vacancy",
-    title: "ProntoDoc — Preparação para a Vaga",
-    description: "Currículo adaptado, entrevista direcionada e relatório",
+    title: "ProntoDoc — Carreira Completa",
+    description:
+      "Currículo sem marca, carta, mensagens, entrevista direcionada e relatório",
     amount: 19.9,
     fallbackUrl: "https://mpago.la/1KvZ1DY",
   },
@@ -51,5 +53,8 @@ export const plans = {
 export type PlanId = keyof typeof plans;
 
 export function isPlanId(value: unknown): value is PlanId {
-  return typeof value === "string" && value in plans;
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(plans, value)
+  );
 }

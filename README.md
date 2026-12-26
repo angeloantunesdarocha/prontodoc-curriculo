@@ -7,7 +7,7 @@ vagas e simulação de entrevistas. O projeto inclui:
 - currículo em PDF e pacotes de candidatura;
 - entrevista gratuita com três perguntas e treino personalizado;
 - guias de carreira indexáveis pelo Google;
-- checkout e links de pagamento do Mercado Pago;
+- checkout com confirmação no servidor do Mercado Pago;
 - páginas de sucesso, sitemap e robots;
 - experiência responsiva para celular Android.
 
@@ -18,10 +18,18 @@ O mesmo código está preparado para dois ambientes:
 - **ChatGPT Sites:** `npm run build`
 - **Vercel:** `npm run build:vercel`
 
-No Vercel, configure `NEXT_PUBLIC_SITE_URL` com a URL de produção. A variável
-secreta `MERCADO_PAGO_ACCESS_TOKEN` é opcional: sem ela, o site usa os links de
-pagamento já configurados; com ela, também pode criar preferências pelo Checkout
-Pro.
+## Arquitetura e verificação
+
+Use Node 24, npm ci, npm run test:career e npm run build:vercel. No ambiente Sites, npm test também gera o Worker e verifica o HTML.
+
+- app/Career.tsx apresenta a demonstração, os modelos e o checklist. lib/career.ts compara termos completos em campos profissionais. Não é uma estimativa de aprovação.
+- app/files.ts carrega bibliotecas de PDF e DOCX sob demanda. A importação lê texto, sem OCR. Os títulos podem ser exibidos em português, espanhol ou inglês. O texto do candidato permanece no idioma original.
+- app/Workspace.tsx mantém versões, cartas, candidaturas e notas locais. As fotos são temporárias. A cópia da nuvem é manual e não inclui credenciais, fotos nem recibos.
+- app/Cloud.tsx depende de NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Antes de habilitar, aplicar supabase/migrations/202612150001_career_workspace.sql em homologação, testar isolamento com duas contas, ativar e-mail e Google no Supabase e cadastrar a origem com /?conta=1 nos retornos. Nunca usar chave secreta no cliente.
+- app/entrevista/simulator.tsx funciona com texto e voz do navegador. A avaliação opcional usa OPENAI_API_KEY no servidor após consentimento e verificação do plano. O limite em memória é por instância. Para escala, usar limite distribuído e monitorar custos.
+- Na Vercel configurar NEXT_PUBLIC_SITE_URL de produção e MERCADO_PAGO_ACCESS_TOKEN apenas no servidor. Na prévia, use somente MERCADO_PAGO_TEST_ACCESS_TOKEN (prefixo TEST-) limitado à branch. Abra a URL exata do deployment, sem alias. Somente sandbox_init_point do Mercado Pago Brasil é aceito e o pagamento deve ter live_mode falso. Sem token de teste, a compra fica desabilitada. A prévia usa apenas o teste opcional NVIDIA Nemotron via Vercel AI Gateway com OIDC. O GET de `/api/coach/trial` confere a presença da credencial e o catálogo, sem gerar texto. O POST exige consentimento e preços de entrada e saída iguais a zero. Até 9 tentativas por hora por origem de rede por instância. Em falha, mantém a avaliação local. Não habilitar o teste em produção. O checkout gera uma referência por pedido. O retorno exige o mesmo navegador. O servidor confirma ID, preço, moeda, status e referência. O cookie por plano é assinado, expira em um ano e depende do token atual. A autorização é reconsultada no provedor. O PDF é gerado no cliente e não tem proteção contra modificação do próprio navegador.
+- Antes de publicar, validar a volta de um checkout em sandbox, cancelamento e estorno, testar voz em aparelho real e definir a recuperação de compras antigas. Links antigos sem referência não são aceitos como comprovante automático. A lista de compras locais é informativa. Não migrar permissões de localStorage sem conciliação.
+- Teste manual com dados fictícios em tela estreita e desktop. Alterne os oito modelos, recarregue, importe PDF e DOCX, compare com um anúncio, confira acentos e a marca gratuita em todas as páginas, registre uma candidatura e conclua três perguntas com download do relatório.
 
 Nunca salve tokens ou arquivos `.env` no GitHub.
 
