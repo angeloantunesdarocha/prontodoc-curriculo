@@ -4,6 +4,7 @@ type MercadoPagoPayment = {
   id?: number | string;
   status?: string;
   live_mode?: boolean;
+  collector_id?: number | string;
   currency_id?: string;
   external_reference?: string;
   transaction_amount?: number;
@@ -64,8 +65,20 @@ export async function reconcilePayment(paymentId: string) {
   const amountMatches =
     typeof payment.transaction_amount === "number" &&
     Math.abs(payment.transaction_amount - plan.amount) < 0.001;
+  // A sandbox transaction created with a test seller's APP_USR token can
+  // be marked live_mode=true by Checkout Pro. Trust the verified test seller
+  // and collector identity, not the mode flag alone, only in Preview.
+  const sandbox = process.env.VERCEL_ENV === "preview";
+  const seller = sandbox
+    ? await verifySeller(getMercadoPagoToken(), true)
+    : null;
+  const modeMatches = sandbox
+    ? typeof payment.live_mode === "boolean" &&
+      !!seller &&
+      String(payment.collector_id) === seller
+    : payment.live_mode === true;
   const approved =
-    payment.live_mode === (process.env.VERCEL_ENV !== "preview") &&
+    modeMatches &&
     String(payment.id) === paymentId &&
     payment.currency_id === "BRL" &&
     payment.status === "approved" &&
