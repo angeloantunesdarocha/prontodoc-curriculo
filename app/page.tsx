@@ -829,6 +829,7 @@ export default function Home() {
 
       const data = await response.json();
 
+      if (response.status === 401) window.dispatchEvent(new Event("pd-login"));
       if (data.error) {
         setNotice(data.error);
         setCheckoutLoading(null);
@@ -1847,7 +1848,7 @@ export default function Home() {
         <details>
           <summary>Preciso criar uma conta?</summary>
           <p>
-            Não. Seu rascunho fica no aparelho. A cópia em nuvem é opcional.
+            Você pode criar o currículo gratuito sem conta. Para comprar ou recuperar um produto, entre em Conta e nuvem.
           </p>
         </details>
         <details>

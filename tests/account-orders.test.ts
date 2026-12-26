@@ -36,7 +36,7 @@ test("compra vinculada, conta diferente, valor, vendedor e estorno",async()=>{
       return new Response(null,{status:204});
     }
     assert.ok(url.includes("pd_account_orders?"));
-    return Response.json(url.includes("owner=eq."+owner)?[{reference,plan:"pdf",seller:"77",cents:490,
+    return Response.json((url.includes("owner=eq."+owner) || url.includes("pd_payment_attempts.payment=eq.123"))?[{reference,plan:"pdf",seller:"77",cents:490,
       pd_payment_attempts:[{payment:"123",state:"approved"}]}]:[]);
   };
   try {

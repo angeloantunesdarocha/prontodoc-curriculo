@@ -34,8 +34,7 @@ export default function PrivacyPage() {
           Quando a revisão opcional da OpenAI estiver habilitada, perguntas,
           respostas em texto, vaga e experiência são enviadas à OpenAI para
           análise e geração de voz das perguntas. A pontuação local serve para
-          treino. Cookies de compra por até um ano permitem verificar pagamentos
-          no Mercado Pago.
+          treino. Compras vinculadas à conta podem ser recuperadas em outro aparelho após o login.
         </p>
         <p>
           Ao limpar dados do navegador, trocar de aparelho ou usar modo anônimo,
@@ -70,9 +69,7 @@ export default function PrivacyPage() {
       <section>
         <h2>Pagamentos</h2>
         <p>
-          Pagamentos são processados pelo Mercado Pago. Quando necessário para
-          abrir o checkout, o e-mail informado pode ser encaminhado ao provedor
-          de pagamento. Dados de cartão, conta ou chave de pagamento não são
+          Pagamentos são processados pelo Mercado Pago. Para liberar o produto e consultar estornos, registramos o identificador da conta, o produto, o valor, as referências do pedido e do pagamento, as datas e o status. Dados de cartão, conta ou chave de pagamento não são
           recebidos diretamente pelo ProntoDoc.
         </p>
         <p>

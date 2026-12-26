@@ -31,6 +31,14 @@ export default function Workspace({
   const [pendingVersion, setPendingVersion] = useState<Snapshot | null>(null);
   const [open, show] = useState(false);
   useEffect(() => {
+    const login = () => {
+      show(true);
+      document.getElementById("documentos")?.scrollIntoView();
+    };
+    window.addEventListener("pd-login", login);
+    return () => window.removeEventListener("pd-login", login);
+  }, []);
+  useEffect(() => {
     if (new URLSearchParams(location.search).has("conta")) {
       show(true);
       document.getElementById("documentos")?.scrollIntoView();

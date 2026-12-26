@@ -48,7 +48,9 @@ export async function syncPayment(pid:string, expected?:{owner:string;reference:
   if (!row || row.seller!==seller || row.plan!==plan || row.cents!==Math.round(plans[plan].amount*100)) return null;
   await db("rpc/pd_record_attempt",{env:process.env.VERCEL_ENV,pid,ref:orderId,
     outcome:approved?"approved":paymentStatus==="approved"?"blocked":paymentStatus,updated});
-  return approved ? plan : null;
+  if (!approved) return null;
+  const [saved] = await rows("reference=eq."+orderId+"&pd_payment_attempts.payment=eq."+pid);
+  return saved?.pd_payment_attempts.some(a=>a.payment===pid && a.state==="approved") ? plan : null;
 }
 export async function purchases(owner:string) {
   const orders = await rows("owner=eq."+owner+"&pd_payment_attempts.state=eq.approved&order=created_at.desc");

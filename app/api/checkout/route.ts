@@ -6,7 +6,9 @@ import { isPlanId, plans, SITE_URL, type PlanId } from "../../../lib/plans";
 export async function POST(request: Request) {
   try {
     const sandbox = process.env.VERCEL_ENV === "preview";
-    const host = process.env.VERCEL_URL || "";
+    const requested = new URL(request.url).hostname;
+    const host = requested === process.env.VERCEL_BRANCH_URL
+      ? requested : process.env.VERCEL_URL || "";
     const origin = sandbox ? "https://" + host : SITE_URL;
     if (
       sandbox &&
