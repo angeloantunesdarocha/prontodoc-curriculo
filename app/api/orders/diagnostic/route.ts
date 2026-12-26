@@ -1,4 +1,4 @@
-import { getMercadoPagoToken, verifySeller } from "../../../../lib/mercadopago";
+import { getMercadoPagoToken, verifySeller, reconcilePayment } from "../../../../lib/mercadopago";
 import { isPlanId, plans } from "../../../../lib/plans";
 
 // Temporary read-only diagnostic, accessible only in a protected Preview deployment.
@@ -26,7 +26,9 @@ export async function GET(req: Request) {
     const orderMatches = p.external_reference === order;
     const idMatches = String(p.id) === paymentId;
     if (!orderMatches || !idMatches) return out({ orderMatches, idMatches });
+    const reconciled = await reconcilePayment(paymentId);
     return out({
+      reconciledApproved: reconciled?.approved === true && reconciled.orderId === order,
       testSellerVerified: true,
       orderMatches, idMatches,
       collectorMatches: String(p.collector_id) === seller,
