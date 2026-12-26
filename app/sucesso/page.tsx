@@ -91,6 +91,26 @@ export default function Success() {
             minLength={64}
             maxLength={64}
           />
+          <label htmlFor="recovery-file">Ou importe o arquivo de autorização temporária</label>
+          <input
+            id="recovery-file"
+            type="file"
+            accept="text/plain,.txt"
+            onChange={async (event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (!file) return;
+              try {
+                if (file.size !== 64) throw Error("invalid");
+                const value = await file.text();
+                if (!/^[a-f0-9]{64}$/.test(value)) throw Error("invalid");
+                setRecoveryCode(value);
+              } catch {
+                setRecoveryCode("");
+                set("Arquivo de autorização inválido.");
+              }
+            }}
+          />
           <button className="secondary-button" type="submit" disabled={recovering || recoveryCode.length !== 64}>
             Recuperar compra aprovada
           </button>
