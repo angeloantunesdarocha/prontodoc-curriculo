@@ -1,6 +1,7 @@
 "use client";
 import { sameWorkspace, validWorkspace } from "../lib/workspace";
-import { db } from "./account";
+import { db as client } from "./account";
+const db = client;
 import { useEffect, useState, useRef } from "react";
 import type { Store } from "./Workspace";
 export default function Cloud({
