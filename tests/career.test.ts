@@ -954,3 +954,43 @@ test('resultado observado reconhece compreensão e atendimento mais rápido', ()
  assert.match(r.criteria[2].reason,/desfecho/);
  assert.doesNotMatch(r.focus,/mudou|observou/);
 });
+
+
+import { createHash } from "node:crypto";
+import { POST as recoverPreviewOrder } from "../app/api/orders/recover/route";
+test("restoration requires an unexpired grant bound to the exact approved sandbox order and issues only the normal signed order cookie", async () => {
+  const order = "prontodoc_pdf_00000000-0000-0000-0000-000000000000";
+  const code = "a".repeat(64), payment_id = "123";
+  const origin = "https://prontodoc-curriculo-git-teste.vercel.app";
+  const digest = createHash("sha256").update(code + ":" + order + ":" + payment_id).digest("hex");
+  const req = (body: object = {order,payment_id,code}, from = origin) => new Request(origin + "/api/orders/recover", { method:"POST",headers:{"Content-Type":"application/json",Origin:from},body:JSON.stringify(body) });
+  const check = (cookie = "") => new Request(origin+"/api/orders/status?order="+order+"&payment_id="+payment_id,{headers:{cookie}});
+  
+  const old = process.env, original = globalThis.fetch;
+  process.env = {...old, VERCEL_ENV:"preview", VERCEL_GIT_COMMIT_REF:"test/entrevista-avaliacao-preview", MERCADO_PAGO_TEST_ACCESS_TOKEN:"APP_USR-fake", PRONTODOC_PREVIEW_RESTORE_GRANT:JSON.stringify({digest,expiresAt:Date.now()+600000})};
+  let status = "approved", collector_id=77, tags=["test_user"];
+  globalThis.fetch = async u => Response.json(String(u).endsWith("/users/me") ? {id:77,tags,site_id:"MLB"} : {id:123,collector_id,live_mode:true,currency_id:"BRL",status,transaction_amount:4.90,external_reference:order});
+  try {
+    assert.equal((await GET(check())).status,403);
+    assert.equal((await recoverPreviewOrder(req({order,payment_id,code:"b".repeat(64)}))).status,403);
+    assert.equal((await recoverPreviewOrder(req({order,payment_id:"124",code}))).status,403);
+    assert.equal((await recoverPreviewOrder(req({order,payment_id,code},"https://unexpected.example"))).status,403);
+    status="refunded"; assert.equal((await recoverPreviewOrder(req())).status,403); status="approved";
+    collector_id=78; assert.equal((await recoverPreviewOrder(req())).status,403); collector_id=77;
+    tags=["normal"]; assert.equal((await recoverPreviewOrder(req())).status,403); tags=["test_user"];
+    process.env.VERCEL_ENV="production"; assert.equal((await recoverPreviewOrder(req())).status,404); process.env.VERCEL_ENV="preview";
+    process.env.VERCEL_GIT_COMMIT_REF="main"; assert.equal((await recoverPreviewOrder(req())).status,404); process.env.VERCEL_GIT_COMMIT_REF="test/entrevista-avaliacao-preview";
+    process.env.PRONTODOC_PREVIEW_RESTORE_GRANT=JSON.stringify({digest,expiresAt:Date.now()-1000}); assert.equal((await recoverPreviewOrder(req())).status,404);
+    process.env.PRONTODOC_PREVIEW_RESTORE_GRANT=JSON.stringify({digest,expiresAt:Date.now()+600000});
+    const restored=await recoverPreviewOrder(req());
+    assert.equal(restored.status,200);
+    const orderCookie=restored.headers.get("set-cookie")!.split(";")[0];
+    assert.ok(orderCookie.startsWith(order+"="));
+    assert.ok(!orderCookie.includes("pd_pdf"));
+    const confirmation=await GET(check(orderCookie));
+    assert.deepEqual(await confirmation.json(),{approved:true,plan:"pdf"});
+    const proof=confirmation.headers.get("set-cookie")!.split(";")[0];
+    assert.deepEqual(await verified(check(proof)),["pdf"]);
+    assert.deepEqual(await verified(check(proof+"x")),[]);
+  } finally { process.env=old; globalThis.fetch=original; }
+});

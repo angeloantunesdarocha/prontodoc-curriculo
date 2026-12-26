@@ -1,8 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { SITE_EMAIL } from "../site";
 export default function Success() {
   const [state, set] = useState("Consultando o Mercado Pago…");
+  const [recoveryAvailable, setRecoveryAvailable] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [recovering, setRecovering] = useState(false);
   async function check() {
     set("Consultando o Mercado Pago…");
     const q = new URLSearchParams(location.search);
@@ -16,6 +19,7 @@ export default function Success() {
         cache: "no-store",
       });
       const data = await r.json();
+      setRecoveryAvailable(!data.approved && data.recoveryAvailable === true);
       if (data.approved) {
         set("Pagamento confirmado. Seu plano está disponível neste navegador.");
         try {
@@ -36,6 +40,37 @@ export default function Success() {
       "Ainda não conseguimos confirmar. Volte pelo mesmo navegador da compra. Se já pagou, não pague novamente.",
     );
   }
+  async function restore(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (recovering) return;
+    const code = recoveryCode;
+    setRecoveryCode("");
+    setRecovering(true);
+    set("Verificando a autorização de recuperação…");
+    try {
+      const q = new URLSearchParams(location.search);
+      const r = await fetch("/api/orders/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order: q.get("order") || "",
+          payment_id: q.get("payment_id") || q.get("collection_id") || "",
+          code,
+        }),
+      });
+      const data = await r.json();
+      if (r.ok && data.restored === true) {
+        await check();
+        return;
+      }
+      if (r.status === 404) setRecoveryAvailable(false);
+      set("Não foi possível recuperar a sessão. Verifique a autorização com o suporte. Não pague novamente.");
+    } catch {
+      set("Não foi possível recuperar a sessão. Não pague novamente.");
+    } finally {
+      setRecovering(false);
+    }
+  }
   useEffect(() => {
     void check();
   }, []);
@@ -43,6 +78,24 @@ export default function Success() {
     <main className="pd-wrap">
       <h1>Seu pedido</h1>
       <p role="status">{state}</p>
+      {recoveryAvailable && (
+        <form onSubmit={restore} className="pd-actions">
+          <label htmlFor="recovery-code">Autorização temporária de recuperação (prévia)</label>
+          <input
+            id="recovery-code"
+            type="password"
+            autoComplete="off"
+            value={recoveryCode}
+            onChange={(event) => setRecoveryCode(event.target.value)}
+            required
+            minLength={64}
+            maxLength={64}
+          />
+          <button className="secondary-button" type="submit" disabled={recovering || recoveryCode.length !== 64}>
+            Recuperar compra aprovada
+          </button>
+        </form>
+      )}
       <div className="pd-actions">
         <button className="secondary-button" onClick={check}>
           Consultar novamente
