@@ -958,7 +958,7 @@ test('resultado observado reconhece compreensão e atendimento mais rápido', ()
 
 import { createHash } from "node:crypto";
 import { POST as recoverPreviewOrder } from "../app/api/orders/recover/route";
-test("restoration requires an unexpired grant bound to the exact approved sandbox order and issues only the normal signed order cookie", async () => {
+test("recuperação exige autorização vigente do pedido de teste e restaura apenas a sessão normal", async () => {
   const order = "prontodoc_pdf_00000000-0000-0000-0000-000000000000";
   const code = "a".repeat(64), payment_id = "123";
   const origin = "https://prontodoc-curriculo-git-teste.vercel.app";
@@ -971,7 +971,9 @@ test("restoration requires an unexpired grant bound to the exact approved sandbo
   let status = "approved", collector_id=77, tags=["test_user"];
   globalThis.fetch = async u => Response.json(String(u).endsWith("/users/me") ? {id:77,tags,site_id:"MLB"} : {id:123,collector_id,live_mode:true,currency_id:"BRL",status,transaction_amount:4.90,external_reference:order});
   try {
-    assert.equal((await GET(check())).status,403);
+    const missingSession = await GET(check());
+    assert.equal(missingSession.status,403);
+    assert.deepEqual(await missingSession.json(),{approved:false,recoveryAvailable:true});
     assert.equal((await recoverPreviewOrder(req({order,payment_id,code:"b".repeat(64)}))).status,403);
     assert.equal((await recoverPreviewOrder(req({order,payment_id:"124",code}))).status,403);
     assert.equal((await recoverPreviewOrder(req({order,payment_id,code},"https://unexpected.example"))).status,403);
