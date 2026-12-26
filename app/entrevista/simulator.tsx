@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { documentPDF } from "../files";
+import { interviewReportPDF } from "../files";
 import { combineSpeechResults } from "../../lib/speech";
+import { assessInterviewAnswer } from "../../lib/interview";
 type PlanId = "pdf" | "versions" | "kit" | "interview" | "vacancy" | "journey";
 type Mode =
   | "primeiro"
@@ -76,54 +77,7 @@ const labels: Record<Mode, string> = {
   lideranca: "Liderança / Supervisão",
 };
 
-function normalize(text: string) {
-  return text
-    .toLocaleLowerCase("pt-BR")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function evaluate(answer: string, vacancy: string) {
-  const words = answer.trim().split(/\s+/).filter(Boolean);
-  const normalized = normalize(answer);
-  const vacancyWords = [
-    ...new Set(normalize(vacancy).match(/[a-z]{5,}/g) || []),
-  ].slice(0, 20);
-  const matched = vacancyWords
-    .filter((word) => normalized.includes(word))
-    .slice(0, 5);
-  const evidence =
-    /\b(resultado|consegui|aumentei|reduzi|organizei|resolvi|atendi|entreguei|aprendi|melhorei|%|clientes?|dias?|meses?)\b/.test(
-      normalized,
-    );
-  const structure =
-    /\b(situacao|tarefa|acao|resultado|primeiro|depois|por isso)\b/.test(
-      normalized,
-    );
-  const fillers = (
-    normalized.match(/\b(tipo|ne|assim|entao|meio que)\b/g) || []
-  ).length;
-  let score = Math.min(45, words.length * 1.15);
-  if (evidence) score += 24;
-  if (structure) score += 15;
-  score += Math.min(12, matched.length * 4);
-  score -= Math.min(15, fillers * 4);
-  score = Math.max(18, Math.min(96, Math.round(score)));
-  const tips = [];
-  if (words.length < 35)
-    tips.push("Acrescente contexto, sua ação e o resultado.");
-  if (!evidence) tips.push("Inclua um exemplo real ou resultado observável.");
-  if (!structure) tips.push("Organize em situação, ação e resultado.");
-  if (fillers)
-    tips.push(
-      `Reduza palavras de apoio como “tipo”, “né” e “assim” (${fillers} detectada${fillers > 1 ? "s" : ""}).`,
-    );
-  if (vacancy && !matched.length)
-    tips.push("Conecte sua resposta a uma exigência verdadeira da vaga.");
-  if (!tips.length)
-    tips.push("Resposta clara: mantenha esse nível de objetividade.");
-  return { score, words: words.length, matched, tips };
-}
+const clarifyQuestion = "Vou explicar de outro jeito: descreva uma tarefa que você realizou, o que fez pessoalmente e o que aconteceu depois. Pode usar um exemplo de estudo ou trabalho.";
 
 function browserMaleVoice() {
   if (!("speechSynthesis" in window)) return null;
@@ -463,7 +417,14 @@ export default function InterviewSimulator() {
     }
     stopVoice();
     stopSpeaking();
-    const result = evaluate(answer, [vacancy, profile].join(" ").trim());
+    const result = assessInterviewAnswer(questions[index], answer, [vacancy, profile].join(" ").trim());
+    if (result.needsClarification) {
+      replace((prev) => ({ ...prev, [index]: clarifyQuestion }));
+      setAnswer("");
+      setNotice("Tudo bem pedir esclarecimento. Responda à pergunta reformulada quando estiver pronto.");
+      void speak(clarifyQuestion);
+      return;
+    }
     let nextQ = questions[index + 1];
     const n = index + 1;
     if (n === 2 || n === 6) {
@@ -852,16 +813,7 @@ export default function InterviewSimulator() {
             </h2>
             <button
               className="secondary-button"
-              onClick={() =>
-                documentPDF(
-                  "Relatório de entrevista",
-                  (role || kind) + " | " + average + "/100",
-                  answers.map((a, i) => [
-                    "Pergunta " + (i + 1) + " - " + a.score + "/100",
-                    [a.question, a.answer, ...a.tips].join("\n"),
-                  ]),
-                )
-              }
+              onClick={() => interviewReportPDF(average, role || kind, answers)}
             >
               Baixar relatório em PDF
             </button>

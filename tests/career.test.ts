@@ -6,6 +6,16 @@ import { POST } from "../app/api/checkout/route";
 import { GET } from "../app/api/orders/status/route";
 import { verified } from "../lib/access";
 import { combineSpeechResults } from "../lib/speech";
+import { assessInterviewAnswer } from "../lib/interview";
+test("pedido de esclarecimento não vira a melhor nota", () => {
+  const confused = assessInterviewAnswer("Que ação foi sua e que resultado você observou?", "Como assim? Não entendi essa pergunta.");
+  assert.equal(confused.needsClarification, true);
+  assert.equal(confused.score, 0);
+  const answered = assessInterviewAnswer("Fale sobre você", "Trabalho como vigilante patrimonial e estudo Sistemas de Informação. Organizei documentos de uma equipe e o processo melhorou.");
+  assert.equal(answered.needsClarification, false);
+  assert.ok(answered.score > confused.score);
+  assert.ok(answered.tips.some(tip => tip.startsWith("Ponto positivo")));
+});
 test("transcrição cumulativa não repete o começo da resposta", () => {
   const first = [{ 0: { transcript: "Organizei documentos" } }];
   const next = [

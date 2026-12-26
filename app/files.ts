@@ -131,6 +131,53 @@ export async function documentPDF(
   doc.save("ProntoDoc.pdf");
 }
 type Alignment = "left" | "center" | "right";
+export async function interviewReportPDF(
+  score: number,
+  role: string,
+  answers: { question: string; answer: string; score: number; tips: string[] }[],
+) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ format: "a4", unit: "mm" });
+  const navy = "#173b65";
+  let y = 18;
+  const line = (text: string, size = 10, bold = false, color = "#26384c", indent = 20) => {
+    doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(size).setTextColor(color);
+    for (const row of doc.splitTextToSize(text, 190 - indent)) {
+      if (y > 270) { doc.addPage(); y = 20; }
+      doc.text(row, indent, y);
+      y += size * 0.48;
+    }
+  };
+  doc.setFillColor(navy).rect(0, 0, 210, 42, "F");
+  y = 17;
+  line("ProntoDoc | Relatório de entrevista", 16, true, "#ffffff");
+  line(`${role}  •  Índice de preparação ${score}/100`, 10, false, "#ffffff");
+  y = 52;
+  line("Seu treino em resumo", 14, true, navy);
+  y += 2;
+  line(`${answers.length} perguntas respondidas. As notas indicam pontos para treinar e não uma decisão de contratação.`, 10);
+  y += 4;
+  answers.forEach((item, i) => {
+    if (y > 230) { doc.addPage(); y = 20; }
+    doc.setDrawColor(navy).line(20, y, 190, y);
+    y += 7;
+    line(`Pergunta ${i + 1}  •  ${item.score}/100`, 12, true, navy);
+    line(item.question, 10, true);
+    y += 2;
+    line("Sua resposta", 9, true, navy);
+    line(item.answer, 10);
+    y += 2;
+    item.tips.forEach(tip => line(tip, 9));
+    y += 7;
+  });
+  const total = doc.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i).setFontSize(8).setTextColor("#64748b");
+    doc.text(`ProntoDoc  •  Treino de entrevista`, 20, 287);
+    doc.text(`${i} / ${total}`, 190, 287, { align: "right" });
+  }
+  doc.save("ProntoDoc-Relatorio-Entrevista.pdf");
+}
 type Row = {
   text: string;
   size: number;
