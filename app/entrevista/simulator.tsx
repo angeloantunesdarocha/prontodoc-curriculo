@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { documentPDF } from "../files";
+import { interviewReportPDF } from "../files";
 import { combineSpeechResults } from "../../lib/speech";
+import { assessInterviewAnswer, summary, type Review } from "../../lib/interview";
 type PlanId = "pdf" | "versions" | "kit" | "interview" | "vacancy" | "journey";
 type Mode =
   | "primeiro"
@@ -76,55 +77,6 @@ const labels: Record<Mode, string> = {
   lideranca: "Liderança / Supervisão",
 };
 
-function normalize(text: string) {
-  return text
-    .toLocaleLowerCase("pt-BR")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function evaluate(answer: string, vacancy: string) {
-  const words = answer.trim().split(/\s+/).filter(Boolean);
-  const normalized = normalize(answer);
-  const vacancyWords = [
-    ...new Set(normalize(vacancy).match(/[a-z]{5,}/g) || []),
-  ].slice(0, 20);
-  const matched = vacancyWords
-    .filter((word) => normalized.includes(word))
-    .slice(0, 5);
-  const evidence =
-    /\b(resultado|consegui|aumentei|reduzi|organizei|resolvi|atendi|entreguei|aprendi|melhorei|%|clientes?|dias?|meses?)\b/.test(
-      normalized,
-    );
-  const structure =
-    /\b(situacao|tarefa|acao|resultado|primeiro|depois|por isso)\b/.test(
-      normalized,
-    );
-  const fillers = (
-    normalized.match(/\b(tipo|ne|assim|entao|meio que)\b/g) || []
-  ).length;
-  let score = Math.min(45, words.length * 1.15);
-  if (evidence) score += 24;
-  if (structure) score += 15;
-  score += Math.min(12, matched.length * 4);
-  score -= Math.min(15, fillers * 4);
-  score = Math.max(18, Math.min(96, Math.round(score)));
-  const tips = [];
-  if (words.length < 35)
-    tips.push("Acrescente contexto, sua ação e o resultado.");
-  if (!evidence) tips.push("Inclua um exemplo real ou resultado observável.");
-  if (!structure) tips.push("Organize em situação, ação e resultado.");
-  if (fillers)
-    tips.push(
-      `Reduza palavras de apoio como “tipo”, “né” e “assim” (${fillers} detectada${fillers > 1 ? "s" : ""}).`,
-    );
-  if (vacancy && !matched.length)
-    tips.push("Conecte sua resposta a uma exigência verdadeira da vaga.");
-  if (!tips.length)
-    tips.push("Resposta clara: mantenha esse nível de objetividade.");
-  return { score, words: words.length, matched, tips };
-}
-
 function browserMaleVoice() {
   if (!("speechSynthesis" in window)) return null;
   const voices = window.speechSynthesis.getVoices();
@@ -167,9 +119,9 @@ export default function InterviewSimulator() {
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState("");
-  const [answers, setAnswers] = useState<
-    { question: string; answer: string; score: number; tips: string[] }[]
-  >([]);
+  const [answers, setAnswers] = useState<Review[]>([]);
+  const [hint, setHint] = useState("");
+  const report = answers.length ? summary(answers,vacancy) : null;
   const [recording, setRecording] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [notice, setNotice] = useState("");
@@ -404,7 +356,7 @@ export default function InterviewSimulator() {
 
   function startInterview() {
     replace({});
-    setAnswers([]);
+    setAnswers([]); setHint("");
     setIndex(0);
     setStarted(true);
     setAnswer("");
@@ -433,9 +385,9 @@ export default function InterviewSimulator() {
     recognition.lang = "pt-BR";
     recognition.continuous = true;
     recognition.interimResults = false;
-    const beforeRecording = answer;
+    const beforeRecording = hint ? "" : answer;
     recognition.onresult = (event) => {
-      setAnswer(combineSpeechResults(beforeRecording, event.results));
+      if(recognitionRef.current === recognition) { const next=combineSpeechResults(beforeRecording, event.results); if(next.trim()){setHint("");setAnswer(next)} }
     };
     recognition.onend = () => setRecording(false);
     recognition.onerror = () => {
@@ -457,21 +409,20 @@ export default function InterviewSimulator() {
 
   async function submitAnswer() {
     if (busy) return;
-    if (answer.trim().split(/\s+/).length < 4) {
-      setNotice("Conte um pouco mais para que a avaliação seja útil.");
-      return;
-    }
     stopVoice();
     stopSpeaking();
-    const result = evaluate(answer, [vacancy, profile].join(" ").trim());
+    recognitionRef.current = null;
+    const result = assessInterviewAnswer(questions[index], answer, vacancy);
+    if (result.retry) {
+      setHint(result.retry);
+      if(result.needsClarification) void speak(result.retry);
+      return;
+    }
+    setHint("");
     let nextQ = questions[index + 1];
     const n = index + 1;
-    if (n === 2 || n === 6) {
-      nextQ =
-        result.score < 60
-          ? "Que ação foi sua e que resultado você observou?"
-          : "Qual decisão você mudaria se repetisse essa experiência?";
-    }
+    if (n === 2 || n === 6)
+      nextQ = "Conte uma situação de estudo ou trabalho. Que ação foi sua e que resultado você observou?";
     if ((trial && mode !== "primeiro") || (ai && premium)) {
       wait(true);
       try {
@@ -521,17 +472,12 @@ export default function InterviewSimulator() {
       } finally {
         wait(false);
       }
-    } else
-      result.tips.push(
-        "Modelo para completar com fatos reais · Em [situação], eu [ação]. Com isso, [resultado].",
-      );
+    }
     const all = [
       ...answers,
       {
         question: questions[index],
-        answer: answer.trim(),
-        score: result.score,
-        tips: result.tips,
+        answer, ...result,
       },
     ];
     setAnswers(all);
@@ -852,16 +798,7 @@ export default function InterviewSimulator() {
             </h2>
             <button
               className="secondary-button"
-              onClick={() =>
-                documentPDF(
-                  "Relatório de entrevista",
-                  (role || kind) + " | " + average + "/100",
-                  answers.map((a, i) => [
-                    "Pergunta " + (i + 1) + " - " + a.score + "/100",
-                    [a.question, a.answer, ...a.tips].join("\n"),
-                  ]),
-                )
-              }
+              onClick={() => interviewReportPDF(average, role || kind, answers, vacancy)}
             >
               Baixar relatório em PDF
             </button>
@@ -871,30 +808,12 @@ export default function InterviewSimulator() {
               <span>/100</span>
               <p>Índice de preparação</p>
             </div>
+            <p>Estimativa pelo texto. Cada nota soma três critérios. A média usa somente respostas avaliadas. Confira os indícios e ajuste o texto se necessário.</p>
             <div className="report-grid">
-              <article>
-                <b>Clareza</b>
-                <span>
-                  {average >= 72 ? "Boa base" : "Precisa de exemplos"}
-                </span>
-                <p>Respostas objetivas, organizadas e fáceis de acompanhar.</p>
-              </article>
-              <article>
-                <b>Confiança</b>
-                <span>
-                  {average >= 65 ? "Em evolução" : "Treine em voz alta"}
-                </span>
-                <p>Use pausas e comece pela ideia principal.</p>
-              </article>
-              <article>
-                <b>Aderência à vaga</b>
-                <span>{vacancy ? "Analisada" : "Sem anúncio informado"}</span>
-                <p>
-                  Relacione requisitos apenas a experiências que você realmente
-                  possui.
-                </p>
-              </article>
+              {report?.metrics.map(([label,value,detail])=><article key={label}><b>{label}</b><span>{value===null?"Sem anúncio":value+"/"+answers.length}</span>{value!==null&&<progress value={value} max={answers.length} style={{maxWidth:"100%"}}/>}<p>{detail}</p></article>)}
             </div>
+            {report?.matches.length ? <p>Termos em comum com a vaga · {report.matches.join(", ")}</p>:null}
+            <h3>Seu plano de sete dias · {report?.level}</h3><ol>{report?.plan.map(step=><li key={step}>{step}</li>)}</ol>
             <div className="answer-review">
               {answers.map((item, answerIndex) => (
                 <details
@@ -906,7 +825,12 @@ export default function InterviewSimulator() {
                     <span>{item.score}/100</span>
                   </summary>
                   <p>
-                    <b>Sua resposta:</b> {item.answer}
+                    <b>Transcrição original</b> <span style={{whiteSpace:"pre-wrap"}}>{item.answer}</span>
+                  </p>
+                  <p><b>O que o recrutador procura</b> {item.recruiter}</p><p><b>Texto revisado</b> {item.revised}</p>
+                  {item.criteria.map(c=><p key={c.label}><b>{c.label} · {c.points}/{c.max}</b> {c.reason}</p>)}
+                  <p><b>Para completar ou confirmar</b> {item.completion}</p><p><b>Próximo treino</b> {item.practice}</p>
+                  <p><b>{item.useStructure?"Base para completar":"Sugestão de resposta"}</b> {item.suggestion}
                   </p>
                   <ul>
                     {item.tips.map((tip) => (
@@ -972,6 +896,7 @@ export default function InterviewSimulator() {
                       : "Voz ProntoDoc • masculina • gerada por IA"}
                 </p>
                 <h2>{questions[index]}</h2>
+                {hint && <div role="status"><strong>Mesma pergunta · sem nota</strong><p>{hint}</p><button className="secondary-button" onClick={()=>{setAnswer("");setHint("")}}>Responder novamente</button></div>}
               </div>
               <button
                 className="listen-button"
@@ -994,7 +919,7 @@ export default function InterviewSimulator() {
               Sua resposta
               <textarea
                 value={answer}
-                onChange={(event) => setAnswer(event.target.value)}
+                onChange={(event) => {setHint("");setAnswer(event.target.value)}}
                 placeholder="Toque no microfone e responda, ou digite aqui…"
               />
             </label>

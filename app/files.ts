@@ -131,6 +131,7 @@ export async function documentPDF(
   doc.save("ProntoDoc.pdf");
 }
 type Alignment = "left" | "center" | "right";
+export { interviewReportPDF } from "./interviewPDF";
 type Row = {
   text: string;
   size: number;

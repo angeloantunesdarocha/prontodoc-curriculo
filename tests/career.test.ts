@@ -6,6 +6,16 @@ import { POST } from "../app/api/checkout/route";
 import { GET } from "../app/api/orders/status/route";
 import { verified } from "../lib/access";
 import { combineSpeechResults } from "../lib/speech";
+import { assessInterviewAnswer } from "../lib/interview";
+test("pedido de esclarecimento não vira a melhor nota", () => {
+  const confused = assessInterviewAnswer("Que ação foi sua e que resultado você observou?", "Como assim? Não entendi essa pergunta.");
+  assert.equal(confused.needsClarification, true);
+  assert.equal(confused.score, 0);
+  const answered = assessInterviewAnswer("Fale sobre você", "Trabalho como vigilante patrimonial e estudo Sistemas de Informação. Organizei documentos de uma equipe e o processo melhorou.");
+  assert.equal(answered.needsClarification, false);
+  assert.ok(answered.score > confused.score);
+  assert.ok(answered.tips.some(tip => tip.startsWith("Ponto positivo")));
+});
 test("transcrição cumulativa não repete o começo da resposta", () => {
   const first = [{ 0: { transcript: "Organizei documentos" } }];
   const next = [
@@ -875,4 +885,52 @@ test("importação de PDF preserva habilidades quando rodapé vem colado", () =>
     "e\n domínio do pacote Office.\nPRONTODOC",
   );
   assert.equal(parseCV(wrapped).skills, result.skills);
+});
+
+test("dúvidas não avançam, repetição não pontua e relato de atendimento é válido",()=>{
+ const q="Que ação foi sua e que resultado você observou?";
+ for(const a of ["Não entendi","Não entendi o que eu fiz nessa pergunta","Pode repetir?","eu ".repeat(30)]){
+ const r=assessInterviewAnswer(q,a);
+ assert.ok(r.retry);assert.equal(r.score,0);
+ }
+ const r=assessInterviewAnswer(q,"Não entendi o pedido do cliente no começo, então pedi detalhes e resolvi o problema.");
+ assert.equal(r.retry,"");assert.ok(r.score>0);
+ assert.equal(r.score,r.criteria.reduce((sum,c)=>sum+c.points,0));
+ assert.match(assessInterviewAnswer("Fale sobre você","Não entendi").retry,/estuda/);
+ assert.match(assessInterviewAnswer("Por que você se interessou por esta vaga?","Não entendi").retry,/atividade/);
+});
+test("resultado genérico pede evidência e preserva o relato",()=>{
+ const a="Não entendi o cliente, pedi detalhes e resolvi o problema.";
+ const r=assessInterviewAnswer("Conte uma situação",a);
+ assert.equal(r.revised,a);
+ assert.equal(r.score,85);
+ assert.match(r.focus,/mudou/);
+ assert.equal(assessInterviewAnswer("Conte uma situação","Não entendeu o cliente, pediu detalhes e resolveu.").retry,"");
+});
+
+import { summary as interviewSummary } from "../lib/interview";
+test("palavras soltas e exemplos sem método não recebem a nota máxima",()=>{
+ const q="Fale sobre você";
+ assert.ok(assessInterviewAnswer(q,"estudo busco organizei").score<50);
+ const a="Estudo administração e busco uma vaga no comércio. Organizei pedidos durante um curso.";
+ const r=assessInterviewAnswer(q,a);
+ assert.equal(r.score,85);
+ assert.notEqual(r.suggestion,a);
+ assert.ok(!r.suggestion.includes("planilha"));
+ assert.match(r.completion,/tarefa/);
+});
+test("a nota máxima exige contexto, método e efeito demonstrado no relato",()=>{
+ const q="Conte uma situação de trabalho";
+ const a="No curso, organizei os pedidos por data em uma planilha. Depois a equipe encontrou os pedidos que estavam atrasados.";
+ assert.equal(assessInterviewAnswer(q,a).score,100);
+ assert.ok(assessInterviewAnswer(q,"No curso, organizei os pedidos por data em uma planilha.").score<100);
+});
+test("planos por nível e lacuna, sem alterar o original",()=>{
+ const question="Por que você se interessou por esta vaga?";
+ const plan=(answer:string)=>interviewSummary([{question,answer,...assessInterviewAnswer(question,answer)}],"");
+ const base=plan("Sempre tive vontade de trabalhar nesta área.");
+ const high=plan("Gosto de atender pessoas nesta vaga porque durante um projeto organizei pedidos por data em uma planilha com dois colegas.");
+ assert.notEqual(base.level,high.level);
+ assert.equal(base.plan.length,7);
+ assert.equal(high.plan.filter((d,i)=>d===base.plan[i]).length,0);
 });
