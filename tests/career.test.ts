@@ -265,18 +265,31 @@ test("preview usa somente token, checkout e pagamentos de teste", async () => {
           { headers: { cookie } },
         ),
       );
+    let payment = {
+      live_mode: true as boolean | null,
+      status: "approved",
+      id: 42,
+      collector_id: 77,
+      currency_id: "BRL",
+      transaction_amount: 9.9,
+      external_reference: payload.orderId,
+    };
+    globalThis.fetch = async (url) =>
+      Response.json(String(url).endsWith("/users/me")
+        ? { tags, id: 77, site_id: "MLB" }
+        : payment);
     for (const live_mode of [true, false]) {
-      globalThis.fetch = async () =>
-        Response.json({
-          live_mode,
-          status: "approved",
-          id: 42,
-          currency_id: "BRL",
-          transaction_amount: 9.9,
-          external_reference: payload.orderId,
-        });
-      assert.equal((await (await check()).json()).approved, !live_mode);
+      payment.live_mode = live_mode;
+      assert.equal((await (await check()).json()).approved, true);
     }
+    payment.collector_id = 78;
+    assert.equal((await (await check()).json()).approved, false);
+    payment.collector_id = 77;
+    tags = ["normal"];
+    assert.equal((await (await check()).json()).approved, false);
+    tags = ["test_user"];
+    payment.live_mode = null;
+    assert.equal((await (await check()).json()).approved, false);
   } finally {
     globalThis.fetch = original;
     process.env = env;
