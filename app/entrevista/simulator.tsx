@@ -1,4 +1,5 @@
 "use client";
+import { accountFetch } from "../account";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -183,7 +184,7 @@ export default function InterviewSimulator() {
   const apiVoiceAvailableRef = useRef(true);
 
   useEffect(() => {
-    fetch("/api/access", { cache: "no-store" })
+    accountFetch("/api/access", { cache: "no-store" })
       .then((r) => r.json())
       .then(({ plans }) =>
         setEntitlement(
@@ -329,7 +330,7 @@ export default function InterviewSimulator() {
     setVoiceState("loading");
 
     try {
-      const response = await fetch("/api/voice", {
+      const response = await accountFetch("/api/voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
@@ -426,7 +427,7 @@ export default function InterviewSimulator() {
     if ((trial && mode !== "primeiro") || (ai && premium)) {
       wait(true);
       try {
-        const response = await fetch(
+        const response = await accountFetch(
           trial ? "/api/coach/trial" : "/api/coach",
           {
             method: "POST",
@@ -516,7 +517,7 @@ export default function InterviewSimulator() {
     setCheckoutLoading(plan);
     setNotice("");
     try {
-      const response = await fetch("/api/checkout", {
+      const response = await accountFetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan }),

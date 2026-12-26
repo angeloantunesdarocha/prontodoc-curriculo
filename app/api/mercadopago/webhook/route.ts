@@ -1,16 +1,12 @@
-import { reconcilePayment } from "../../../../lib/mercadopago";
-
-export async function POST(request: Request) {
+import { accountMode, signedPayment, syncPayment } from "../../../../lib/orders";
+export async function POST(request:Request) {
+  if (!accountMode()) return new Response(null,{status:404});
+  const id = signedPayment(request);
+  if (!id) return new Response(null,{status:401});
   try {
-    const url = new URL(request.url);
-    const body = (await request.json().catch(() => ({}))) as {
-      data?: { id?: string | number };
-    };
-    const paymentId = String(body.data?.id ?? url.searchParams.get("data.id") ?? "");
-    if (paymentId) await reconcilePayment(paymentId);
-    return Response.json({ received: true });
-  } catch (error) {
-    console.error("Mercado Pago webhook error", error);
-    return Response.json({ received: true });
+    await syncPayment(id);
+    return Response.json({received:true});
+  } catch {
+    return new Response(null,{status:503});
   }
 }

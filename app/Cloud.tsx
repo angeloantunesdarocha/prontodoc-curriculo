@@ -1,12 +1,8 @@
 "use client";
 import { sameWorkspace, validWorkspace } from "../lib/workspace";
-import { createClient } from "@supabase/supabase-js";
+import { db } from "./account";
 import { useEffect, useState, useRef } from "react";
 import type { Store } from "./Workspace";
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const db =
-  url && key ? createClient(url, key, { auth: { flowType: "pkce" } }) : null;
 export default function Cloud({
   data,
   save,

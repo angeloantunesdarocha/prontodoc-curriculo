@@ -1,4 +1,5 @@
 "use client";
+import { accountFetch, db } from "./account";
 
 import {
   CSSProperties,
@@ -579,20 +580,29 @@ export default function Home() {
       }
     }
 
-    fetch("/api/access", { cache: "no-store" })
-      .then((r) => r.json())
-      .then(({ plans }) => {
-        setActive(plans);
-        setEntitlement(plans[0] || null);
-      })
-      .catch(() => {});
+    let revision = 0;
+    const refresh = () => {
+      const current = ++revision;
+      setActive([]);
+      setEntitlement(null);
+      accountFetch("/api/access", {cache:"no-store"})
+        .then(r=>r.json()).then(({plans})=>{
+          if (current !== revision) return;
+          setActive(plans);
+          setEntitlement(plans[0] || null);
+        }).catch(()=>{ if (current === revision) setNotice("Não foi possível consultar suas compras. Recarregue antes de comprar novamente."); });
+    };
+    const sub = db?.auth.onAuthStateChange((event)=>{
+      if (event !== "TOKEN_REFRESHED") setTimeout(refresh,0);
+    });
+    if (!sub) refresh();
     const route = () => {
       if (["#editor", "#vaga"].includes(location.hash))
         startNew(location.hash === "#vaga");
     };
     queueMicrotask(route);
     window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
+    return () => { ++revision; sub?.data.subscription.unsubscribe(); window.removeEventListener("hashchange", route); };
   }, []);
 
   useEffect(() => {
@@ -811,7 +821,7 @@ export default function Home() {
     setNotice("");
 
     try {
-      const response = await fetch("/api/checkout", {
+      const response = await accountFetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan }),
@@ -1667,6 +1677,7 @@ export default function Home() {
       </section>
 
       <Workspace
+        active={active}
         resume={resume}
         restore={restore}
         kit={kit}

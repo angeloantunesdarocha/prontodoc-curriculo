@@ -8,6 +8,8 @@ type MercadoPagoPayment = {
   currency_id?: string;
   external_reference?: string;
   transaction_amount?: number;
+  date_last_updated?: string;
+  transaction_amount_refunded?: number;
   payer?: { email?: string };
 };
 
@@ -69,25 +71,26 @@ export async function reconcilePayment(paymentId: string) {
   // be marked live_mode=true by Checkout Pro. Trust the verified test seller
   // and collector identity, not the mode flag alone, only in Preview.
   const sandbox = process.env.VERCEL_ENV === "preview";
-  const seller = sandbox
-    ? await verifySeller(getMercadoPagoToken(), true)
+  const seller = sandbox || process.env.VERCEL_ENV === "production"
+    ? await verifySeller(getMercadoPagoToken(), sandbox)
     : null;
   const modeMatches = sandbox
     ? typeof payment.live_mode === "boolean" &&
       !!seller &&
       String(payment.collector_id) === seller
     : payment.live_mode === true;
-  const approved =
+  const matches =
     modeMatches &&
+    (process.env.VERCEL_ENV !== "production" || (!!seller && String(payment.collector_id) === seller)) &&
     String(payment.id) === paymentId &&
     payment.currency_id === "BRL" &&
-    payment.status === "approved" &&
     amountMatches;
 
   return {
     orderId,
     plan: planId as PlanId,
-    approved,
+    seller, matches, updated: payment.date_last_updated,
+    approved: matches && payment.status === "approved" && (payment.transaction_amount_refunded ?? 0) === 0,
     paymentStatus: payment.status ?? "unknown",
   };
 }

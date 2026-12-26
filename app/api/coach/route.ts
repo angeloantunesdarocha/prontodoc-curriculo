@@ -1,3 +1,4 @@
+import { accountMode, buyer } from "../../../lib/orders";
 import { reserve } from "../../../lib/quota";
 import { verified, cookie } from "../../../lib/access";
 const limits = new Map<string, number[]>();
@@ -15,7 +16,8 @@ export async function POST(req: Request) {
       ["interview", "journey", "vacancy"].includes(p),
     );
     if (!plan) return new Response(null, { status: 403 });
-    const id = cookie(req, "pd_" + plan);
+    const id = accountMode() ? await buyer(req) : cookie(req, "pd_" + plan);
+    if (!id) return new Response(null,{status:403});
     const now = Date.now();
     for (const [k, hits] of limits)
       if (hits.at(-1)! < now - 3600000) limits.delete(k);

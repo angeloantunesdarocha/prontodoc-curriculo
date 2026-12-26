@@ -1,3 +1,4 @@
+import { accountMode, buyer, purchases } from "./orders";
 import { createHmac } from "node:crypto";
 import { getMercadoPagoToken, reconcilePayment } from "./mercadopago";
 import { plans, type PlanId } from "./plans";
@@ -25,6 +26,10 @@ export function header(key: string, value: string) {
   );
 }
 export async function verified(req: Request) {
+  if (accountMode()) {
+    const owner = await buyer(req);
+    return owner ? purchases(owner) : [];
+  }
   const ids = Object.keys(plans) as PlanId[];
   const active = await Promise.all(
     ids.map(async (id) => {

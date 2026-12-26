@@ -1,3 +1,4 @@
+import { accountMode, buyer, syncPayment } from "../../../../lib/orders";
 import { reconcilePayment } from "../../../../lib/mercadopago";
 import { cookie, header, sign } from "../../../../lib/access";
 import { previewRecoveryGrant } from "../../../../lib/preview-recovery";
@@ -11,6 +12,12 @@ export async function GET(req: Request) {
   )
     return Response.json({ approved: false }, { status: 400 });
   try {
+    if (accountMode()) {
+      const owner = await buyer(req);
+      if (!owner) return Response.json({approved:false,login:true},{status:401});
+      const plan = await syncPayment(payment,{owner,reference:order});
+      return Response.json({approved:!!plan,plan,account:true},{headers:{"Cache-Control":"private, no-store"}});
+    }
     if (cookie(req, order) !== sign(order))
       return Response.json(
         previewRecoveryGrant() ? { approved: false, recoveryAvailable: true } : { approved: false },

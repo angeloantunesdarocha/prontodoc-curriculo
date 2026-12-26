@@ -10,12 +10,14 @@ type Job = { name: string; stage: string; date: string };
 type History = { date: string; score: number; role: string };
 export type Store = { docs: Snapshot[]; jobs: Job[]; history: History[] };
 export default function Workspace({
+  active,
   resume,
   restore,
   letter,
   message,
   kit,
 }: {
+  active: (keyof typeof plans)[];
   resume: Resume;
   restore: (r: Resume) => void;
   letter: string;
@@ -267,7 +269,10 @@ export default function Workspace({
         <a href="/entrevista">Treinar agora →</a>
       </details>
       <details>
-        <summary>Compras neste navegador</summary>
+        <summary>Minhas compras</summary>
+        <p>Entre em Conta e nuvem com a mesma conta usada no pagamento para recuperar suas compras vinculadas.</p>
+        {active.map(id => <p key={id}>{plans[id].title} · Liberado</p>)}
+        <strong>Histórico deste navegador</strong>
         {orders.map((o, i) => (
           <p key={i}>{o}</p>
         ))}

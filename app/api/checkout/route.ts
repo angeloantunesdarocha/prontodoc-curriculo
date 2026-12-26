@@ -1,3 +1,4 @@
+import { accountMode, buyer, register } from "../../../lib/orders";
 import { header, sign } from "../../../lib/access";
 import { getMercadoPagoToken, verifySeller } from "../../../lib/mercadopago";
 import { isPlanId, plans, SITE_URL, type PlanId } from "../../../lib/plans";
@@ -30,6 +31,13 @@ export async function POST(request: Request) {
 
     const planId: PlanId = payload.plan;
     const plan = plans[planId];
+    if (process.env.VERCEL_ENV === "production" && process.env.PD_ACCOUNT_ORDERS !== "enabled")
+      return Response.json({error:"Compras ainda indisponíveis."},{status:503});
+    const owner = accountMode() ? await buyer(request) : null;
+    if (accountMode() && !owner)
+      return Response.json({error:"Entre em Conta e nuvem no editor antes de comprar."},{status:401});
+    if (owner && !process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim())
+      return Response.json({error:"Compras temporariamente indisponíveis."},{status:503});
     const token = getMercadoPagoToken();
     if (!token)
       return Response.json(
@@ -48,6 +56,7 @@ export async function POST(request: Request) {
       );
     const orderId = `prontodoc_${payload.plan}_${crypto.randomUUID()}`;
 
+    if (owner) await register(owner,orderId,planId,seller);
     const preferenceResponse = await fetch(
       "https://api.mercadopago.com/checkout/preferences",
       {
@@ -79,7 +88,7 @@ export async function POST(request: Request) {
             failure: `${origin}/?pagamento=cancelado#precos`,
           },
           auto_return: "approved",
-          notification_url: sandbox
+          notification_url: sandbox && !owner
             ? undefined
             : `${origin}/api/mercadopago/webhook`,
           statement_descriptor: "PRONTODOC",
@@ -119,7 +128,7 @@ export async function POST(request: Request) {
         orderId,
         checkoutUrl,
       },
-      { headers: { "Set-Cookie": header(orderId, sign(orderId)) } },
+      owner ? {} : { headers: { "Set-Cookie": header(orderId, sign(orderId)) } },
     );
   } catch {
     console.error("Checkout indisponível");

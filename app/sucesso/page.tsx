@@ -1,4 +1,5 @@
 "use client";
+import { accountFetch } from "../account";
 import { useEffect, useState, type FormEvent } from "react";
 import { SITE_EMAIL } from "../site";
 export default function Success() {
@@ -15,10 +16,12 @@ export default function Success() {
         order: q.get("order") || "",
         payment_id: payment,
       });
-      const r = await fetch("/api/orders/status?" + query, {
+      const r = await accountFetch("/api/orders/status?" + query, {
         cache: "no-store",
       });
       const data = await r.json();
+      if (data.login) { set("Entre com a conta usada na compra e consulte Minhas compras no editor."); return; }
+      if (data.account && data.approved) { set("Pagamento confirmado. A compra está vinculada à sua conta."); return; }
       setRecoveryAvailable(!data.approved && data.recoveryAvailable === true);
       if (data.approved) {
         set("Pagamento confirmado. Seu plano está disponível neste navegador.");

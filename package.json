@@ -16,7 +16,7 @@
     "lint": "bash scripts/sites-env.sh -- eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "bash scripts/sites-env.sh -- drizzle-kit generate",
     "seo:indexnow": "node scripts/submit-indexnow.mjs",
-    "test:career": "node --import tsx --test tests/career.test.ts"
+    "test:career": "node --import tsx --test tests/career.test.ts tests/account-orders.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
