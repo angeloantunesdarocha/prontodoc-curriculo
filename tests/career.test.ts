@@ -934,3 +934,10 @@ test("planos por nível e lacuna, sem alterar o original",()=>{
  assert.equal(base.plan.length,7);
  assert.equal(high.plan.filter((d,i)=>d===base.plan[i]).length,0);
 });
+
+test('resultado observado reconhece compreensão e atendimento mais rápido', () => {
+ const r=assessInterviewAnswer('Conte uma situação de trabalho e o resultado.', 'Organizei a fila e expliquei as atividades. As pessoas entenderam para onde ir e o atendimento ficou mais rápido.');
+ assert.equal(r.criteria[2].points,30);
+ assert.match(r.criteria[2].reason,/desfecho/);
+ assert.doesNotMatch(r.focus,/mudou|observou/);
+});
