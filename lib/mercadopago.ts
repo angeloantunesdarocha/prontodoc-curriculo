@@ -30,7 +30,7 @@ export async function verifySeller(token: string, sandbox: boolean) {
     redirect: "error",
     signal: AbortSignal.timeout(6000),
   });
-  if (!res.ok) return null;
+  if (!res.ok) throw Error("Não foi possível validar o vendedor.");
   const { id, tags, site_id } = await res.json();
   if (
     !Array.isArray(tags) ||

@@ -14,7 +14,8 @@ export async function buyer(req: Request): Promise<string | null> {
   const r = await fetch(url()+"/auth/v1/user", {
     headers: { authorization, apikey }, cache:"no-store", redirect:"error", signal: AbortSignal.timeout(5000)
   });
-  if (!r.ok) return null;
+  if (r.status === 401 || r.status === 403) return null;
+  if (!r.ok) throw Error("Autenticação indisponível");
   const u = await r.json();
   return u.email_confirmed_at && !u.is_anonymous && /^[0-9a-f-]{36}$/.test(u.id) ? u.id : null;
 }

@@ -26,9 +26,10 @@ test("compra vinculada, conta diferente, valor, vendedor e estorno",async()=>{
   const payment={id:123,live_mode:true,collector_id:77,currency_id:"BRL",status:"approved",
     transaction_amount:4.9,transaction_amount_refunded:0,external_reference:reference,date_last_updated:new Date().toISOString()};
   const owner=crypto.randomUUID();
-  let state="";
+  let state="", unavailable=false;
   globalThis.fetch=async (input,init)=>{
     const url=String(input);
+    if(url.endsWith("users/me") && unavailable) return new Response(null,{status:503});
     if(url.endsWith("users/me")) return Response.json({id:77,tags:[],site_id:"MLB"});
     if(url.endsWith("payments/123")) return Response.json(payment);
     if(url.endsWith("pd_record_attempt")) {
@@ -45,6 +46,10 @@ test("compra vinculada, conta diferente, valor, vendedor e estorno",async()=>{
     assert.deepEqual(await purchases(owner),["pdf"]);
     assert.equal(state,"approved");
     assert.deepEqual(await purchases(crypto.randomUUID()),[]);
+    unavailable=true;
+    await assert.rejects(purchases(owner), /validar o vendedor/);
+    assert.equal(state,"approved");
+    unavailable=false;
     payment.transaction_amount=1;
     assert.deepEqual(await purchases(owner),[]);
     payment.transaction_amount=4.9;

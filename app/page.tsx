@@ -586,7 +586,12 @@ export default function Home() {
       setActive([]);
       setEntitlement(null);
       accountFetch("/api/access", {cache:"no-store"})
-        .then(r=>r.json()).then(({plans})=>{
+        .then(async r=>{
+          if (!r.ok) throw Error("Consulta indisponível");
+          const data = await r.json();
+          if (!Array.isArray(data.plans)) throw Error("Resposta inválida");
+          return data;
+        }).then(({plans})=>{
           if (current !== revision) return;
           setActive(plans);
           setEntitlement(plans[0] || null);
