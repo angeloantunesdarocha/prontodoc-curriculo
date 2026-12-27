@@ -2,6 +2,7 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 import type { Resume } from "../lib/career";
 import { plans, isPlanId } from "../lib/plans";
+import { accountFetch } from "./account";
 import { SITE_EMAIL } from "./site";
 import { documentPDF } from "./files";
 const Cloud = lazy(() => import("./Cloud"));
@@ -283,6 +284,17 @@ export default function Workspace({
       </details>
       <details>
         <summary>Minhas compras</summary>
+        {purchaseStatus === "ready" && typeof window !== "undefined" &&
+          location.hostname === "prontodoc-curriculo-git-test-entrevista-a-ceeeea-angeloantunes1.vercel.app" && (
+          <button type="button" className="secondary-button" onClick={async () => {
+            tell("Consultando o Mercado Pago…");
+            try {
+              const response = await accountFetch("/api/orders/preview-search", {cache:"no-store"});
+              const result = await response.json();
+              tell(result.message || "Consulta indisponível.");
+            } catch { tell("Consulta indisponível."); }
+          }}>Consultar pedido de PDF no ambiente de teste</button>
+        )}
         <p role="status">
           {purchaseStatus === "loading" ? "Consultando compras…"
             : purchaseStatus === "error" ? "Consulta indisponível. Recarregue antes de comprar novamente."

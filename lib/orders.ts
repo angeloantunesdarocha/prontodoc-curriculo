@@ -80,3 +80,11 @@ export function signedPayment(req:Request) {
   const check=createHmac("sha256",secret).update("id:"+id+";request-id:"+rid+";ts:"+ts+";").digest();
   return timingSafeEqual(check,Buffer.from(sig,"hex")) ? id : null;
 }
+
+export async function previewPdf(owner: string) {
+  if (process.env.VERCEL_ENV !== "preview") return null;
+  const since = new Date(Date.now() - 7 * 86400000).toISOString();
+  const orders = await rows("owner=eq."+owner+"&plan=eq.pdf&cents=eq.490&created_at=gte."+encodeURIComponent(since)+"&limit=2");
+  if (orders.length !== 1 || !/^prontodoc_pdf_[0-9a-f-]{36}$/.test(orders[0].reference)) return null;
+  return orders[0];
+}
