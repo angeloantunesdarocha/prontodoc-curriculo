@@ -34,9 +34,16 @@
 - [ ] Conferir o espaçamento de Minhas compras no celular após a correção. Revalidar editor, importação, prévia multipágina, áudio, entrevista, transcrição e PDF em telas pequenas e grandes.
 - [ ] Na versão candidata, conferir SHA do PR em rascunho e do alias, executar `npm run lint`, `npm test` e `npm run build:vercel`. Verificar que o link de uma URL temporária abre a prévia estável sem repassar parâmetros de origem.
 
+## Auditoria de acesso externo em 27/12/2026
+
+- [x] PR 5 em rascunho e prévia READY no mesmo commit e409246. O código da aplicação permanece igual ao testado em 42ad5e0. O link de compartilhamento do alias é temporário, abrange a prévia e usa segredo na URL. Não foi usado para entregar notificações. A exceção por domínio, a lista de OPTIONS e a chave de automação do projeto não atendem à restrição de um POST exclusivo.
+- [ ] Para um teste externo da rota definitiva, autorizar um serviço de teste isolado com identidade OIDC própria e confiança limitada ao ambiente Preview. Verificar primeiro a disponibilidade e o escopo da regra. Não há identidade de serviço compatível confirmada para a entrada atual. [Trusted Sources](https://vercel.com/changelog/trusted-sources-for-deployment-protection) restringe a origem e o ambiente. O serviço remetente precisa fixar host e rota, aceitar apenas o recurso de teste autenticado, preservar a assinatura original, data.id e x-request-id, não seguir redirects e nunca devolver ou registrar tokens. Remover a regra e o serviço após validação. Se não for possível isolar, não prosseguir.
+- [ ] Somente após conferir o destino e as rejeições, simular o mesmo recurso uma vez e correlacionar o recebimento na rota Next.js com a reconciliação do pagamento. Não criar preferência nem comprar novamente.
+
 ## Produção e busca
 
 - [ ] Com autorização, configurar no escopo de produção PD_ACCOUNT_ORDERS=enabled, SUPABASE_SECRET_KEY, MERCADO_PAGO_ACCESS_TOKEN e MERCADO_PAGO_WEBHOOK_SECRET. Conferir origem canônica, OAuth, vendedor correto e endpoint /api/mercadopago/webhook. Manter credenciais de teste e recuperação temporária fora desse escopo.
-- [ ] Registrar o deployment anterior para reversão. Exigir autorização explícita para promoção após as verificações. Não promover artefato construído com variáveis públicas de prévia.
+- [x] Referência de reversão consultada em 27/12, produção READY no commit 9d260b6bc942228da9ca5c624f489fbca88a3c04. As quatro variáveis de compra acima estavam restritas à prévia. O checkout da versão candidata retorna 503 sem habilitação explícita.
+- [ ] Reconfirmar a versão de reversão imediatamente antes da promoção. Exigir autorização explícita para promoção após as verificações. Não promover artefato construído com variáveis públicas de prévia.
 - [ ] Após publicação autorizada, validar resposta 200 e canonical das URLs públicas, /robots.txt e /sitemap.xml. Conferir noindex em /sucesso e ausência de URLs privadas no sitemap.
 - [ ] Verificar a propriedade da URL canônica no Search Console, conferir envios existentes antes de enviar o sitemap e inspecionar a página inicial e um guia. Registrar o estado de indexação sem prometer prazo.
