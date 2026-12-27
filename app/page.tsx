@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { accountFetch, db } from "./account";
 
 import {
@@ -254,7 +255,6 @@ function buildSmartSuggestions(
   education: string,
   courses: string,
   experience: string,
-  jobText: string,
 ) {
   const cleanRole = role.replace(/\s+/g, " ").trim();
   if (!cleanRole) return { objective: "", skills: "" };
@@ -318,11 +318,13 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
     }
   }
   useEffect(() => {
-    setPage(1);
+    let stale = false;
+    queueMicrotask(() => { if (!stale) setPage(1); });
+    return () => { stale = true; };
   }, [generate]);
   useEffect(() => {
     let stale = false;
-    report("Atualizando prévia…");
+    queueMicrotask(() => { if (!stale) report("Atualizando prévia…"); });
     const timer = setTimeout(async () => {
       try {
         const [file, { getDocumentProxy }] = await Promise.all([
@@ -481,6 +483,7 @@ export default function Home() {
   const [model, pick] = useState(0);
   const [lang, language] = useState(0);
   const [active, setActive] = useState<PlanId[]>([]);
+  const [purchaseStatus, setPurchaseStatus] = useState<"loading" | "guest" | "ready" | "error">("loading");
   const clean = active.some((x) => x !== "interview");
   const kit = active.some((x) => ["kit", "vacancy", "journey"].includes(x));
   const lastVisual = useRef(0);
@@ -528,9 +531,11 @@ export default function Home() {
     if (pref) {
       const [m, l] = pref.split(",").map(Number);
       if (models[m] && [0, 1, 2].includes(l)) {
-        pick(m);
-        language(l);
-        setResumeStyle(m === 6 ? "ats" : "visual");
+        queueMicrotask(() => {
+          pick(m);
+          language(l);
+          setResumeStyle(m === 6 ? "ats" : "visual");
+        });
       }
     }
     const stored = window.localStorage.getItem("prontodoc-resume");
@@ -581,7 +586,8 @@ export default function Home() {
     }
 
     let revision = 0;
-    const refresh = () => {
+    const refresh = (signedIn = false) => {
+      setPurchaseStatus("loading");
       const current = ++revision;
       setActive([]);
       setEntitlement(null);
@@ -593,14 +599,19 @@ export default function Home() {
           return data;
         }).then(({plans})=>{
           if (current !== revision) return;
+          setPurchaseStatus(signedIn ? "ready" : "guest");
           setActive(plans);
           setEntitlement(plans[0] || null);
-        }).catch(()=>{ if (current === revision) setNotice("Não foi possível consultar suas compras. Recarregue antes de comprar novamente."); });
+        }).catch(()=>{
+          if (current !== revision) return;
+          setPurchaseStatus("error");
+          setNotice("Não foi possível consultar suas compras. Recarregue antes de comprar novamente.");
+        });
     };
-    const sub = db?.auth.onAuthStateChange((event)=>{
-      if (event !== "TOKEN_REFRESHED") setTimeout(refresh,0);
+    const sub = db?.auth.onAuthStateChange((event, session)=>{
+      if (event !== "TOKEN_REFRESHED") setTimeout(() => refresh(!!session), 0);
     });
-    if (!sub) refresh();
+    if (!sub) queueMicrotask(() => refresh());
     const route = () => {
       if (["#editor", "#vaga"].includes(location.hash))
         startNew(location.hash === "#vaga");
@@ -637,24 +648,27 @@ export default function Home() {
         resume.education,
         resume.courses,
         resume.experience,
-        jobText,
       ),
-    [resume.role, resume.education, resume.courses, resume.experience, jobText],
+    [resume.role, resume.education, resume.courses, resume.experience],
   );
 
   useEffect(() => {
     if (!resume.role.trim()) return;
+    let stale = false;
+    queueMicrotask(() => {
+      if (stale) return;
+      setResume((current) => {
+        const objective = autoObjective
+          ? smartSuggestions.objective
+          : current.objective;
+        const skills = autoSkills ? smartSuggestions.skills : current.skills;
 
-    setResume((current) => {
-      const objective = autoObjective
-        ? smartSuggestions.objective
-        : current.objective;
-      const skills = autoSkills ? smartSuggestions.skills : current.skills;
-
-      if (objective === current.objective && skills === current.skills)
-        return current;
-      return { ...current, objective, skills };
+        if (objective === current.objective && skills === current.skills)
+          return current;
+        return { ...current, objective, skills };
+      });
     });
+    return () => { stale = true; };
   }, [resume.role, smartSuggestions, autoObjective, autoSkills]);
 
   const progress = useMemo(() => {
@@ -846,7 +860,7 @@ export default function Home() {
       } else {
         throw new Error("URL de checkout não disponível");
       }
-    } catch (error) {
+    } catch {
       setNotice("Não foi possível iniciar o pagamento. Tente novamente.");
       setCheckoutLoading(null);
     }
@@ -1684,6 +1698,7 @@ export default function Home() {
 
       <Workspace
         active={active}
+        purchaseStatus={purchaseStatus}
         resume={resume}
         restore={restore}
         kit={kit}
@@ -1808,35 +1823,35 @@ export default function Home() {
           </p>
         </div>
         <div className="knowledge-grid">
-          <a href="/guias/curriculo-para-primeiro-emprego">
+          <Link href="/guias/curriculo-para-primeiro-emprego">
             <span>Primeiro emprego</span>
             <h3>O que colocar quando falta experiência?</h3>
             <p>
               Aprenda a valorizar formação, projetos e habilidades verdadeiras.
               Modelo de currículo pronto.
             </p>
-          </a>
-          <a href="/guias/curriculo-compativel-com-gupy-ats">
+          </Link>
+          <Link href="/guias/curriculo-compativel-com-gupy-ats">
             <span>ATS e plataformas</span>
             <h3>Currículo compatível com Gupy e ATS</h3>
             <p>
               Use estrutura simples e palavras-chave relevantes sem repetições
               artificiais. Passe pelos filtros automáticos.
             </p>
-          </a>
-          <a href="/guias/curriculo-com-foto-ou-sem-foto">
+          </Link>
+          <Link href="/guias/curriculo-com-foto-ou-sem-foto">
             <span>Boas práticas</span>
             <h3>Currículo com foto ou sem foto?</h3>
             <p>
               Entenda quando usar e qual é o padrão profissional de cada área.
               Evite erros comuns.
             </p>
-          </a>
+          </Link>
         </div>
         <div className="knowledge-action">
-          <a className="primary-button" href="/guias">
+          <Link className="primary-button" href="/guias">
             Ver todos os guias gratuitos → Descubra mais
-          </a>
+          </Link>
         </div>
       </section>
 

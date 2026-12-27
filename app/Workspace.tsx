@@ -11,6 +11,7 @@ type History = { date: string; score: number; role: string };
 export type Store = { docs: Snapshot[]; jobs: Job[]; history: History[] };
 export default function Workspace({
   active,
+  purchaseStatus,
   resume,
   restore,
   letter,
@@ -18,6 +19,7 @@ export default function Workspace({
   kit,
 }: {
   active: (keyof typeof plans)[];
+  purchaseStatus: "loading" | "guest" | "ready" | "error";
   resume: Resume;
   restore: (r: Resume) => void;
   letter: string;
@@ -39,27 +41,30 @@ export default function Workspace({
     return () => window.removeEventListener("pd-login", login);
   }, []);
   useEffect(() => {
-    if (new URLSearchParams(location.search).has("conta")) {
-      show(true);
-      document.getElementById("documentos")?.scrollIntoView();
-    }
-    try {
-      set({
-        docs: JSON.parse(localStorage.getItem("pd-docs") || "[]"),
-        jobs: JSON.parse(localStorage.getItem("pd-jobs") || "[]"),
-        history: JSON.parse(localStorage.getItem("pd-history") || "[]"),
-      });
-      purchases(
-        Object.keys(localStorage)
-          .filter((k) => k.startsWith("pd-order-"))
-          .map((k) => {
-            const { date, plan } = JSON.parse(localStorage.getItem(k) || "{}");
-            return isPlanId(plan) ? date + " · " + plans[plan].title : "";
-          }),
-      );
-    } catch {
-      tell("Não foi possível abrir o histórico local.");
-    }
+    const timer = setTimeout(() => {
+      if (new URLSearchParams(location.search).has("conta")) {
+        show(true);
+        document.getElementById("documentos")?.scrollIntoView();
+      }
+      try {
+        set({
+          docs: JSON.parse(localStorage.getItem("pd-docs") || "[]"),
+          jobs: JSON.parse(localStorage.getItem("pd-jobs") || "[]"),
+          history: JSON.parse(localStorage.getItem("pd-history") || "[]"),
+        });
+        purchases(
+          Object.keys(localStorage)
+            .filter((k) => k.startsWith("pd-order-"))
+            .map((k) => {
+              const { date, plan } = JSON.parse(localStorage.getItem(k) || "{}");
+              return isPlanId(plan) ? date + " · " + plans[plan].title : "";
+            }),
+        );
+      } catch {
+        tell("Não foi possível abrir o histórico local.");
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
   function save(next: Store) {
     const backup = new Map<string, string | null>();
@@ -278,7 +283,13 @@ export default function Workspace({
       </details>
       <details>
         <summary>Minhas compras</summary>
-        <p>Entre em Conta e nuvem com a mesma conta usada no pagamento para recuperar suas compras vinculadas.</p>
+        <p role="status">
+          {purchaseStatus === "loading" ? "Consultando compras…"
+            : purchaseStatus === "error" ? "Consulta indisponível. Recarregue antes de comprar novamente."
+            : purchaseStatus === "guest" ? "Entre em Conta e nuvem com a mesma conta usada no pagamento para recuperar suas compras vinculadas."
+            : active.length ? "Compras liberadas nesta conta"
+            : "Nenhuma compra liberada nesta conta. O histórico local não confirma o pagamento."}
+        </p>
         {active.map(id => <p key={id}>{plans[id].title} · Liberado</p>)}
         <strong>Histórico deste navegador</strong>
         {orders.map((o, i) => (

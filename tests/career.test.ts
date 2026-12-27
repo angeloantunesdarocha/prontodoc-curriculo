@@ -265,7 +265,7 @@ test("preview usa somente token, checkout e pagamentos de teste", async () => {
           { headers: { cookie } },
         ),
       );
-    let payment = {
+    const payment = {
       live_mode: true as boolean | null,
       status: "approved",
       id: 42,

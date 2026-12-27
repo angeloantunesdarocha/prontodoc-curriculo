@@ -289,9 +289,9 @@ export default function InterviewSimulator() {
   }
 
   async function playAudio(url: string) {
-    const audio = audioRef.current ?? new Audio();
+    audioRef.current?.pause();
+    const audio = new Audio();
     audioRef.current = audio;
-    audio.pause();
     audio.src = url;
     audio.currentTime = 0;
     audio.onplay = () => setVoiceState("speaking");

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import { models, criteria, parseCV, type Resume } from "../lib/career";
 import { plans, type PlanId } from "../lib/plans";
@@ -88,7 +89,7 @@ export function Landing({
               aria-pressed={i === model}
               onClick={() => choose(i)}
             >
-              <img
+              <Image unoptimized
                 className="pd-template-thumb"
                 src={`/modelos/cv-${i}.webp`}
                 width={320}

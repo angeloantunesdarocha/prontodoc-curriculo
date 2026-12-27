@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { accountFetch } from "../account";
 import { useEffect, useState, type FormEvent } from "react";
 import { SITE_EMAIL } from "../site";
@@ -75,7 +76,8 @@ export default function Success() {
     }
   }
   useEffect(() => {
-    void check();
+    const timer = setTimeout(() => void check(), 0);
+    return () => clearTimeout(timer);
   }, []);
   return (
     <main className="pd-wrap">
@@ -123,9 +125,9 @@ export default function Success() {
         <button className="secondary-button" onClick={check}>
           Consultar novamente
         </button>
-        <a className="primary-button" href="/#editor">
+        <Link className="primary-button" href="/#editor">
           Abrir currículo
-        </a>
+        </Link>
         <a className="secondary-button" href="/entrevista">
           Treinar entrevista
         </a>
