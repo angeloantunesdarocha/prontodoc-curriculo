@@ -2,15 +2,8 @@
 import { createClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-// Temporary preview check. Only a separate tab on the approved alias opts in.
-function tabAuth() {
-  if (location.hostname !== "prontodoc-curriculo-git-test-entrevista-a-ceeeea-angeloantunes1.vercel.app") return {};
-  if (new URLSearchParams(location.search).get("isolamento") === "1") sessionStorage.setItem("pd-isolamento","1");
-  return sessionStorage.getItem("pd-isolamento") === "1"
-    ? { storage: sessionStorage, storageKey: "pd-isolated-session" } : {};
-}
 export const db = typeof window !== "undefined" && url && key
-  ? createClient(url,key,{auth:{flowType:"pkce",...tabAuth()}}) : null;
+  ? createClient(url,key,{auth:{flowType:"pkce"}}) : null;
 export async function accountFetch(path:string, options:RequestInit={}) {
   if (!path.startsWith("/api/")) throw Error("Destino inválido");
   const headers = new Headers(options.headers);
