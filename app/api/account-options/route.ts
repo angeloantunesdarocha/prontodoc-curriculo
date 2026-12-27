@@ -11,8 +11,14 @@ export async function GET() {
     });
     if (!r.ok) throw Error();
     const { external } = await r.json();
+    const previewOnly = process.env.VERCEL_ENV === "preview" &&
+      process.env.VERCEL_GIT_COMMIT_REF === "test/entrevista-avaliacao-preview";
     return Response.json(
-      { email: external.email === true, google: external.google === true },
+      {
+        email: external.email === true,
+        google: external.google === true,
+        ...(previewOnly ? { previewOnly: true } : {}),
+      },
       { headers: { "Cache-Control": "private,no-store" } },
     );
   } catch {

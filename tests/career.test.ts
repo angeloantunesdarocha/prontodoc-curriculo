@@ -996,3 +996,31 @@ test("recuperação exige autorização vigente do pedido de teste e restaura ap
     assert.deepEqual(await verified(check(proof+"x")),[]);
   } finally { process.env=old; globalThis.fetch=original; }
 });
+
+test("login da prévia começa e termina no endereço estável", async () => {
+  const { needsStableLogin, stablePreview } = await import("../lib/login-origin");
+  const original = globalThis.fetch;
+  const env = process.env;
+  process.env = {
+    ...env, VERCEL_ENV: "preview",
+    VERCEL_GIT_COMMIT_REF: "test/entrevista-avaliacao-preview",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.org",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock",
+  };
+  try {
+    globalThis.fetch = async () => Response.json({external:{google:true,email:true}});
+    const settings = await (await options()).json();
+    assert.equal(settings.previewOnly, true);
+    assert.equal(needsStableLogin(stablePreview, settings.previewOnly), false);
+    for (const origin of ["https://prontodoc-curriculo-abc.vercel.app", stablePreview+".example.org",
+      stablePreview.replace("https:", "http:"), stablePreview+":8443"]) {
+      assert.equal(needsStableLogin(origin, settings.previewOnly), true);
+    }
+    process.env.VERCEL_ENV = "production";
+    assert.deepEqual(await (await options()).json(), {google:true,email:true});
+    assert.equal(needsStableLogin("https://prontodoc-curriculo.vercel.app", false), false);
+  } finally {
+    globalThis.fetch = original;
+    process.env = env;
+  }
+});

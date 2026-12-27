@@ -1,4 +1,5 @@
 "use client";
+import { needsStableLogin, stablePreview } from "../lib/login-origin";
 import { sameWorkspace, validWorkspace } from "../lib/workspace";
 import { db as client } from "./account";
 const db = client;
@@ -14,7 +15,7 @@ export default function Cloud({
   const [id, user] = useState("");
   const [email, set] = useState("");
   const [msg, tell] = useState("");
-  const [options, configure] = useState({ email: false, google: false });
+  const [options, configure] = useState({ email: false, google: false, previewOnly: false });
   const [busy, wait] = useState(false);
   const [pending, ask] = useState<"upload" | "restore" | null>(null);
   const owner = useRef("");
@@ -207,6 +208,14 @@ export default function Cloud({
             </button>
           </div>
         )
+      ) : needsStableLogin(location.origin, options.previewOnly) ? (
+        <>
+          <p>Para entrar na conta, use a prévia estável. O rascunho local fica nesta aba.</p>
+          <a className="secondary-button" href={stablePreview + "/?conta=1#documentos"}
+             target="_blank" rel="noopener noreferrer">
+            Abrir conta na prévia estável
+          </a>
+        </>
       ) : (
         <>
           {!options.email && !options.google && (

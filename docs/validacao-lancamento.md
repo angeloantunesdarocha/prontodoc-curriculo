@@ -1,15 +1,26 @@
-# ProntoDoc Currículo — validação antes da publicação
+# ProntoDoc Currículo — validação de lançamento
 
-## Prévia
+## Resultado na prévia
 
-- [ ] Conferir o SHA do PR em rascunho e o SHA do alias estável na Vercel.
-- [ ] Executar `npm run lint`, `npm test` e `npm run build:vercel`.
-- [ ] Em Meus documentos → Conta e nuvem, entrar com a conta de teste confirmada. Em Minhas compras, distinguir histórico local e plano liberado.
-- [ ] Verificar o pedido já aberto no sandbox e o painel do vendedor de teste antes de considerar outro checkout. Se existir pagamento, reconciliá-lo pelo fluxo oficial. Nunca associar por e-mail ou editar o estado no banco.
-- [ ] Se não houver pagamento para o pedido vinculado, obter autorização específica para uma transação de teste. Confirmar comprador e vendedor fictícios distintos. Interromper diante de conta real, cobrança real ou verificação que exige intervenção.
-- [ ] Confirmar webhook autenticado, valor, moeda, vendedor, referência e uma única tentativa aprovada por ID. Verificar redelivery sem duplicação e rejeição de evento antigo.
-- [ ] Abrir sessão independente sem histórico, entrar na mesma conta e conferir apenas o PDF adquirido, sem marca. Confirmar bloqueio após sair e em outra conta de teste autorizada. Validar estorno e chargeback com fixtures isoladas.
+- [x] Comprador e vendedor fictícios distintos conferidos no painel oficial. A busca por referência não encontrou pagamento no pedido inicial. A única simulação autorizada no novo pedido resultou em uma aprovação de R$ 4,90 vinculada ao titular. Não repetir a compra.
+- [x] A sessão sem login ficou bloqueada mesmo com histórico local. Outra sessão autenticada na mesma conta recuperou o PDF Profissional. Os dois PDFs de uma página foram renderizados e comparados, sem marca e sem diferença visual. O isolamento temporário de autenticação por aba foi removido.
+- [x] Testes automatizados com identidade distinta, valor incorreto, vendedor diferente, estorno e contestação. RLS ativo nas duas tabelas de pedidos, sem acesso direto de clientes.
+- [x] O alias estável já concluiu OAuth. A URL temporária voltava para produção. A prévia desta branch oferece um link fixo para iniciar e terminar a autenticação no alias estável, sem ampliar a lista de URLs do Supabase. Nunca transportar parâmetros de retorno, códigos ou conteúdo do editor entre origens.
+- [x] Sitemap local com 59 endereços únicos e canônicos. Página de sucesso com noindex e no-referrer.
+
+## Teste em outro aparelho
+
+1. Em um celular ou notebook com navegador privado, abra [Conta e nuvem](https://prontodoc-curriculo-git-test-entrevista-a-ceeeea-angeloantunes1.vercel.app/?conta=1#documentos). Se a Vercel solicitar acesso, use somente uma sessão autorizada.
+2. Antes do login, confira que Minhas compras não libera um plano. Entre com Google na mesma conta do ProntoDoc usada na compra. Não use o comprador fictício do Mercado Pago como login Google.
+3. Em Minhas compras, confirme apenas PDF Profissional · Liberado. Em Criar currículo, preencha um nome fictício e escolha Baixar PDF sem marca. Confira o arquivo. O rascunho local não acompanha automaticamente o direito ao plano.
+4. Se aparecer cobrança, erro ou domínio de produção, pare e registre apenas a mensagem sem dados privados. Não abra outro checkout. Feche a janela privada ao terminar.
+
+## Antes de promover
+
+- [ ] Registrar a validação física acima e testar em outra sessão com uma segunda conta ProntoDoc de teste autorizada, sem criar conta pessoal. Esperado na segunda conta sem compras: PDF grátis, sem plano liberado.
+- [ ] Confirmar entrega autenticada do webhook independentemente do retorno do checkout, reentrega idempotente e rejeição de evento antigo em ambiente controlado. A aprovação no banco por si só não comprova o canal de entrega.
 - [ ] Revalidar editor, importação, prévia multipágina, áudio, entrevista, transcrição e PDF em telas pequenas e grandes.
+- [ ] Na versão candidata, conferir SHA do PR em rascunho e do alias, executar `npm run lint`, `npm test` e `npm run build:vercel`. Verificar que o link de uma URL temporária abre a prévia estável sem repassar parâmetros de origem.
 
 ## Produção e busca
 
