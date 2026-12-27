@@ -412,7 +412,7 @@ const extraGuides = ([
 
 export const guides: Guide[] = [
   ...originalGuides.filter((guide): guide is Guide => Boolean(guide)),
-  ...extraGuides,
+  ...extraGuides.filter(extra => !originalGuides.some(original => original?.slug === extra.slug)),
 ];
 
 export function getGuide(slug: string) {
