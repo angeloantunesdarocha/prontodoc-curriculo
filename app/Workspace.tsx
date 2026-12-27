@@ -291,11 +291,15 @@ export default function Workspace({
             : "Nenhuma compra liberada nesta conta. O histórico local não confirma o pagamento."}
         </p>
         {active.map(id => <p key={id}>{plans[id].title} · Liberado</p>)}
-        <strong>Histórico deste navegador</strong>
-        {orders.map((o, i) => (
-          <p key={i}>{o}</p>
-        ))}
-        <a href={"mailto:" + SITE_EMAIL + "?subject=Recuperar%20compra"}>
+        {orders.length > 0 && (
+          <>
+            <p><strong>Histórico deste navegador</strong></p>
+            {orders.map((o, i) => (
+              <p key={i}>{o}</p>
+            ))}
+          </>
+        )}
+        <a style={{ display: "block", marginTop: "0.75rem" }} href={"mailto:" + SITE_EMAIL + "?subject=Recuperar%20compra"}>
           Recuperar compra anterior pelo suporte
         </a>
       </details>
