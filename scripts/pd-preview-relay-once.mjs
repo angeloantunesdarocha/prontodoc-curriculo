@@ -78,9 +78,12 @@ async function verify(){
         console.log("PD_CHAIN received=true");
         clearTimeout(timeout);resolve();
       }catch{if(accepted)reject(Error());else console.log("PD_CHAIN rejected");}
-    }).subscribe(status=>{
+    }).subscribe((status,e)=>{
       if(status==="SUBSCRIBED")console.log("PD_CHAIN ready",new Date().toISOString());
-      if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")reject(Error());
+      if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+        console.log("PD_CHAIN state",status, /permission|unauthorized/i.test(e?.message||"")?"permission":/partition/i.test(e?.message||"")?"partition":"other");
+        reject(Error());
+      }
     });
   });
   try{await done}finally{await client.removeChannel(ch)}
