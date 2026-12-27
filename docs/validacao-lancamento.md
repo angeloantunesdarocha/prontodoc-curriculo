@@ -8,18 +8,21 @@
 - [x] O alias estável já concluiu OAuth. A URL temporária voltava para produção. A prévia desta branch oferece um link fixo para iniciar e terminar a autenticação no alias estável, sem ampliar a lista de URLs do Supabase. Nunca transportar parâmetros de retorno, códigos ou conteúdo do editor entre origens.
 - [x] Sitemap local com 59 endereços únicos e canônicos. Página de sucesso com noindex e no-referrer.
 
-## Teste em outro aparelho
+## Recuperação em celular físico aprovada em 27/12/2026
 
-1. Em um celular ou notebook com navegador privado, abra [Conta e nuvem](https://prontodoc-curriculo-git-test-entrevista-a-ceeeea-angeloantunes1.vercel.app/?conta=1#documentos). Se a Vercel solicitar acesso, use somente uma sessão autorizada.
-2. Antes do login, confira que Minhas compras não libera um plano. Entre com Google na mesma conta do ProntoDoc usada na compra. Não use o comprador fictício do Mercado Pago como login Google.
-3. Em Minhas compras, confirme apenas PDF Profissional · Liberado. Em Criar currículo, preencha um nome fictício e escolha Baixar PDF sem marca. Confira o arquivo. O rascunho local não acompanha automaticamente o direito ao plano.
-4. Se aparecer cobrança, erro ou domínio de produção, pare e registre apenas a mensagem sem dados privados. Não abra outro checkout. Feche a janela privada ao terminar.
+- [x] Às 08h59, em guia anônima com a mesma conta Google, Minhas compras mostrou PDF Profissional · Liberado e o plano ativo.
+- [x] Às 09h05, a inspeção visual e a extração do PDF baixado confirmaram uma página A4 com o nome preenchido e sem marca d’água. Preservar a compra existente e manter os arquivos pessoais fora do repositório.
+
+## Verificações isoladas
+
+- [x] Rota POST e migração SQL da prévia em PostgreSQL local (PGlite), com respostas simuladas do Mercado Pago e adaptador local para as consultas do Supabase. Sem retorno do checkout, o evento assinado liberou o plano apenas para o titular entre duas identidades fictícias. A reentrega manteve um registro. Um estorno seguido de aprovação antiga manteve o acesso revogado. Assinatura inválida e vencida retornaram 401 e indisponibilidade do provedor retornou 503.
+- [x] Em 42ad5e0, o HTML gerado omite o título do histórico vazio e coloca o suporte em bloco separado. Lint, 31 testes automatizados, um teste de HTML, build vinext e build Next.js passaram. Os 59 endereços únicos do sitemap têm canonical correspondente no HTML. robots.txt aponta para o sitemap.
 
 ## Antes de promover
 
-- [ ] Registrar a validação física acima e testar em outra sessão com uma segunda conta ProntoDoc de teste autorizada, sem criar conta pessoal. Esperado na segunda conta sem compras: PDF grátis, sem plano liberado.
-- [ ] Confirmar entrega autenticada do webhook independentemente do retorno do checkout, reentrega idempotente e rejeição de evento antigo em ambiente controlado. A aprovação no banco por si só não comprova o canal de entrega.
-- [ ] Revalidar editor, importação, prévia multipágina, áudio, entrevista, transcrição e PDF em telas pequenas e grandes.
+- [ ] Em uma janela privada, abrir [Conta e nuvem](https://prontodoc-curriculo-git-test-entrevista-a-ceeeea-angeloantunes1.vercel.app/?conta=1#documentos) com uma segunda conta Google de teste autorizada no ProntoDoc, sem compras. Conferir que Minhas compras não mostra plano liberado e que o PDF permanece gratuito com marca. Não iniciar checkout.
+- [ ] Conferir no histórico de Webhooks do Mercado Pago Developers, em Teste, a notificação do pagamento existente para /api/mercadopago/webhook na prévia, horário e resposta 2xx. Correlacionar com o processamento do evento. A janela de uma hora dos registros da Vercel expirou. A aprovação no banco por si só não comprova a entrega.
+- [ ] Conferir o espaçamento de Minhas compras no celular após a correção. Revalidar editor, importação, prévia multipágina, áudio, entrevista, transcrição e PDF em telas pequenas e grandes.
 - [ ] Na versão candidata, conferir SHA do PR em rascunho e do alias, executar `npm run lint`, `npm test` e `npm run build:vercel`. Verificar que o link de uma URL temporária abre a prévia estável sem repassar parâmetros de origem.
 
 ## Produção e busca
