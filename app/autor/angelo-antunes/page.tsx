@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../../site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import InstitutionalPage from "../../_components/InstitutionalPage";
@@ -16,7 +17,7 @@ export default function AuthorPage() {
     "@id": `${SITE_URL}/#author`,
     name: "Ângelo Antunes",
     url: `${SITE_URL}/autor/angelo-antunes`,
-    email: "angeloantunesdarocha@gmail.com",
+    email: SITE_EMAIL,
     jobTitle: "Criador do ProntoDoc",
     knowsAbout: ["Desenvolvimento de software", "Currículo pelo celular", "Preparação digital para candidaturas"],
   };
@@ -41,7 +42,7 @@ export default function AuthorPage() {
       <section>
         <h2>Contato</h2>
         <p>Para dúvidas, correções, parcerias ou relatos sobre o funcionamento do site:</p>
-        <a className="secondary-button" href="mailto:angeloantunesdarocha@gmail.com">angeloantunesdarocha@gmail.com</a>
+        <a className="secondary-button" href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>
       </section>
       <aside className="question-box">
         <h2>Veja como o conteúdo é produzido</h2>

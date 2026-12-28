@@ -156,6 +156,7 @@ const footerGroups = [
 
 // Só exibir perfis oficiais confirmados.
 const profiles: Partial<Record<"Facebook" | "Instagram", string>> = {
+  Instagram: "https://www.instagram.com/prontodocbrasil/",
   Facebook: "https://www.facebook.com/profile.php?id=61598031486877",
 };
 
@@ -166,6 +167,7 @@ function SiteFooter() {
         <div>
           <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">▤</span>ProntoDoc</Link>
           <p>Currículos claros para oportunidades reais.</p>
+          <a style={{ overflowWrap: "anywhere", maxWidth: "100%" }} href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>
           <div className="pd-networks">
             {(["Facebook", "Instagram"] as const).map(name => {
               const href = profiles[name];

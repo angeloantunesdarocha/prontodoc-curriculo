@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../site";
 import type { Metadata } from "next";
 import InstitutionalPage from "../_components/InstitutionalPage";
 
@@ -41,7 +42,7 @@ export default function TermsPage() {
       </section>
       <section>
         <h2>Contato</h2>
-        <a className="secondary-button" href="mailto:angeloantunesdarocha@gmail.com?subject=Termos%20ProntoDoc">Enviar dúvida sobre os termos</a>
+        <a className="secondary-button" href={`mailto:${SITE_EMAIL}?subject=Termos%20ProntoDoc`}>Enviar dúvida sobre os termos</a>
       </section>
     </InstitutionalPage>
   );

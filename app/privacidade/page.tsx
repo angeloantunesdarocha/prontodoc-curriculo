@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../site";
 import type { Metadata } from "next";
 import InstitutionalPage from "../_components/InstitutionalPage";
 
@@ -103,7 +104,7 @@ export default function PrivacyPage() {
         </p>
         <a
           className="secondary-button"
-          href="mailto:angeloantunesdarocha@gmail.com?subject=Privacidade%20ProntoDoc"
+          href={`mailto:${SITE_EMAIL}?subject=Privacidade%20ProntoDoc`}
         >
           Falar sobre privacidade
         </a>

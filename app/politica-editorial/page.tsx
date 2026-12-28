@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../site";
 import type { Metadata } from "next";
 import InstitutionalPage from "../_components/InstitutionalPage";
 
@@ -36,7 +37,7 @@ export default function EditorialPolicyPage() {
       <section>
         <h2>Correções</h2>
         <p>Erros factuais, links quebrados e orientações desatualizadas podem ser comunicados por e-mail. Correções relevantes são incorporadas ao conteúdo e a data de revisão é atualizada.</p>
-        <a className="secondary-button" href="mailto:angeloantunesdarocha@gmail.com?subject=Corre%C3%A7%C3%A3o%20editorial%20ProntoDoc">Solicitar correção</a>
+        <a className="secondary-button" href={`mailto:${SITE_EMAIL}?subject=Corre%C3%A7%C3%A3o%20editorial%20ProntoDoc`}>Solicitar correção</a>
       </section>
       <section>
         <h2>Publicidade e pagamentos</h2>
