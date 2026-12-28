@@ -35,7 +35,7 @@
 - [x] Em bfbc3b1, a entrevista identifica a voz do aparelho e deixa de anunciar voz de IA em repouso. Regressão com síntese e reconhecimento simulados em pt-BR. Não houve captura pessoal ou chamada paga.
 - [ ] Conferir som e microfone físicos na versão final, se disponíveis.
 - [x] bfbc3b1 passou lint, 31 testes de lógica, 1 de HTML, vinext e Next.js. No servidor local, 59 URLs únicas responderam 200 com canonical correspondente. Robots e sitemap responderam 200.
-- [ ] Conferir link temporário para a prévia estável sem repassar parâmetros de origem.
+- [x] Em 360 e 1366 px, com opções de login fictícias, o link para a prévia estável usou apenas /?conta=1#documentos e noopener noreferrer. O parâmetro de teste da origem foi descartado.
 
 ## Auditoria de acesso externo em 27/12/2026
 
