@@ -155,7 +155,9 @@ const footerGroups = [
 ] as const;
 
 // Só exibir perfis oficiais confirmados.
-const profiles: Partial<Record<"Facebook" | "Instagram", string>> = {};
+const profiles: Partial<Record<"Facebook" | "Instagram", string>> = {
+  Facebook: "https://www.facebook.com/profile.php?id=61598031486877",
+};
 
 function SiteFooter() {
   return (
