@@ -65,8 +65,8 @@ export const extraLabels = {
 } as const;
 export type Extra = keyof typeof extraLabels;
 export const modelExtras: Extra[][] = [
-  ["links", "languages"],
-  ["summary", "results", "linkedin", "languages"],
+  ["links", "github", "languages"],
+  ["summary", "results", "linkedin", "github", "portfolio", "languages"],
   ["projects", "portfolio", "github", "linkedin"],
   ["school", "volunteer", "activities", "awards", "availability", "informal"],
   ["license", "ear", "travel", "availability", "certificates", "equipment"],

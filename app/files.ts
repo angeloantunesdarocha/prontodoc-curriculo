@@ -132,7 +132,33 @@ export async function documentPDF(
 }
 type Alignment = "left" | "center" | "right";
 export { interviewReportPDF } from "./interviewPDF";
+// Only annotate explicit profile fields. Never fetch or resolve user input.
+export function profileURI(raw: string, github = false) {
+  const value = raw.trim();
+  if (github && /^@?[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/i.test(value))
+    return "https://github.com/" + value.replace(/^@/, "");
+  if (!/^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:[/?#][^\s\\<>"']*)?$/i.test(value)
+    || /[\u0000-\u001f\u007f]|%(?:0a|0d|00)|%(?![0-9a-f]{2})/i.test(value)) return;
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+    if (/(^|\.)(example\.(com|net|org)|localhost|invalid|test|example|local|internal|lan|onion)$/i.test(url.hostname)
+      || /(^|\.)(xn--|exemplo\.|seusite\.|ficticio\.)/i.test(url.hostname)) return;
+    return url.href;
+  } catch { return; }
+}
+
+function profileParts(text: string, github: boolean) {
+  const parts = text.split(/(\s+|\s*[|;]\s*)/);
+  return parts.map((part, i) => {
+    const previous = parts.slice(0, i).join("").trimEnd();
+    const context = github || /(?:^|\s)github\s*[:·]$/i.test(previous);
+    const url = profileURI(part, context && (github ? text === part : true));
+    return { part, url };
+  });
+}
+
 type Row = {
+  urls?: { url: string; offset: number; width: number }[];
   text: string;
   size: number;
   h: number;
@@ -153,7 +179,7 @@ export async function resumePDF(
   align: Alignment,
   layout: { offsetX: number; offsetY: number; breakAfter: number },
 ) {
-  const { jsPDF } = await import("jspdf");
+  const { jsPDF, GState } = await import("jspdf");
   const doc = new jsPDF({ format: "a4", unit: "mm", compress: true });
   const [classic, exec, modern, junior, ops, academic, ats, intl] = models.map(
     (_, i) => i === m,
@@ -394,6 +420,17 @@ export async function resumePDF(
       ].includes(key);
       for (const para of value.trim().split(/\r\n?|\n|\u2028|\u2029/)) {
         const t = para.trim();
+        const jobParts = key === "experience" && !/^[•*–—-]/.test(t)
+          ? t.split(/\s+[—–|]\s+/) : [];
+        if (jobParts.length > 1) {
+          const [role, ...detail] = jobParts;
+          for (const line of lines(role, pt + 0.4, true, maxWidth))
+            rows.push({text: line, size: pt + 0.4, bold: true, h: (pt + 0.4) * leading, keep: true});
+          for (const line of lines(detail.join(" — "), pt, false, maxWidth))
+            rows.push({text: line, size: pt, h: pt * leading, ink: color});
+          first = false;
+          continue;
+        }
         const bullet = /^[•*–—-]\s*/.test(t);
         const period =
           work &&
@@ -410,16 +447,40 @@ export async function resumePDF(
               t,
             ));
         const job =
-          work && !!t && !bullet && !period && (first || /\s[–—|\-]\s/.test(t));
+          work && !!t && !bullet && !period && (key === "experience" || first || /\s[–—|\-]\s/.test(t));
         const bold = job || period || study;
         const size = period ? pt - 1 : job || study ? pt + 0.4 : pt;
+        const profile = key === "links" || key === "linkedin" || key === "portfolio" || key === "github";
+        const spans: { start: number; end: number; url: string }[] = [];
+        if (profile) {
+          let pos = 0;
+          for (const { part, url } of profileParts(t, key === "github")) {
+            if (url) spans.push({ start: pos, end: pos + part.length, url });
+            pos += part.length;
+          }
+        }
+        let cursor = 0;
         for (const line of lines(t, size, bold, maxWidth)) {
+          const start = t.indexOf(line, cursor);
+          const urls: NonNullable<Row["urls"]> = [];
+          if (start >= 0) {
+            cursor = start + line.length;
+            for (const span of spans) {
+              const a = Math.max(start, span.start), b = Math.min(cursor, span.end);
+              if (b > a) urls.push({
+                url: span.url,
+                offset: doc.getTextWidth(t.slice(start, a)),
+                width: doc.getTextWidth(t.slice(a, b)),
+              });
+            }
+          }
           rows.push({
             text: line,
+            urls,
             size,
             h: line ? size * leading : pt * leading * 0.72,
             bold,
-            keep: bold,
+            keep: bold && key !== "experience",
             ink: period || study ? color : ink,
           });
         }
@@ -549,6 +610,8 @@ export async function resumePDF(
       font(row.size, row.bold, row.serif)
         .setTextColor(row.ink || ink)
         .text(row.text, x, y);
+    for (const link of row.urls || [])
+      doc.link(x + link.offset, y - row.size * 0.31, link.width, row.size * 0.39, { url: link.url });
     y += row.title ? (intl ? 0 : after) : row.h;
   }
   const count = doc.getNumberOfPages();
@@ -561,6 +624,15 @@ export async function resumePDF(
         .setDrawColor("#d6e0ea")
         .setLineWidth(0.25)
         .line(left, 282, right, 282);
+    if (free) {
+      doc.saveGraphicsState();
+      doc.setGState(new GState({ opacity: 0.085 }));
+      font(40, true).setTextColor("#536680");
+      const mark = "PRONTODOC GRÁTIS";
+      const half = doc.getTextWidth(mark) / 2;
+      doc.text(mark, 105 - half * Math.cos(Math.PI / 6) + 1.8, 148.5 + half / 2 + 3, { angle: 30 });
+      doc.restoreGraphicsState();
+    }
     font(9).setTextColor(ats ? "#333333" : "#63768a");
     if (free)
       doc.text(

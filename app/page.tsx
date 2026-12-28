@@ -489,6 +489,90 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
     </div>
   );
 }
+type EntryField = "experience" | "education" | "languages";
+
+function EntryBuilder({ field, append }: {
+  field: EntryField;
+  append: (text: string) => void;
+}) {
+  const [values, set] = useState<Record<string, string>>({});
+  const [current, setCurrent] = useState(false);
+  const box = useRef<HTMLDetailsElement>(null);
+  const job = field === "experience", language = field === "languages";
+  const title = job ? "Cargo" : language ? "Idioma" : "Curso ou formação";
+  const input = (label: string) => (
+    <label>{label}
+      <input data-no-voice="true" value={values[label] || ""}
+        disabled={label === "Fim" && current}
+        onChange={e => set({ ...values, [label]: e.target.value })} />
+    </label>
+  );
+  const get = (k: string) => values[k]?.trim() || "";
+  const start = get("Início"), end = current ? "Atual" : get("Fim");
+  const period = start && end ? start + " a " + end
+    : start ? "Início: " + start : current ? end : end ? "Fim: " + end : "";
+  const heading = [get(title), language ? get("Nível") : get(job ? "Empresa" : "Instituição"), period]
+    .filter(Boolean).join(" — ");
+  const text = [heading, ...get("Descrição").split(/\r?\n/).filter(s => s.trim()).map(s => "• " + s.trim())]
+    .filter(Boolean).join("\n");
+  return <details className="pd-options" ref={box}>
+    <summary>{job ? "Adicionar emprego" : language ? "Adicionar idioma e nível" : "Adicionar formação e período"}</summary>
+    <div className="smart-panel">
+      {input(title)}
+      {language ? <label>Nível
+        <select value={values["Nível"] || ""} onChange={e => set({ ...values, Nível: e.target.value })}>
+          <option value="">Não informado</option>
+          {["Básico", "Intermediário", "Avançado", "Fluente", "Nativo"].map(n => <option key={n}>{n}</option>)}
+        </select>
+      </label> : <>
+        {input(job ? "Empresa" : "Instituição")}
+        <p>Datas opcionais. Informe o ano ou mês e ano.</p>
+        {input("Início")}{input("Fim")}
+        <button type="button" className="secondary-button" aria-pressed={current}
+          onClick={() => setCurrent(!current)}>{current ? "✓ " : ""}{job ? "Trabalho aqui atualmente" : "Em andamento"}</button>
+        {job && <label>Descrição<textarea data-no-voice="true" value={values["Descrição"] || ""}
+          onChange={e => set({ ...values, Descrição: e.target.value })} /></label>}
+      </>}
+      <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</p>
+      <button type="button" className="secondary-button"
+        disabled={language ? !get(title) : !text}
+        onClick={() => {
+          append(text);
+          set({}); setCurrent(false);
+          if (box.current) box.current.open = false;
+        }}>Adicionar ao texto</button>
+    </div>
+  </details>;
+}
+
+function Formatting({ resume, update }: {
+  resume: Resume;
+  update: (field: keyof Resume, value: string) => void;
+}) {
+  const capitalize = (s: string) => s.split(/\r?\n/).map(line =>
+    line.trim().replace(/[ \t]+/g, " ").replace(/^\p{Ll}/u, c => c.toLocaleUpperCase("pt-BR"))
+  ).join("\n");
+  const phone = resume.phone.trim().replace(/[ ().-]/g, "");
+  const suggestions: [keyof Resume, string, string][] = [
+    ["role", "Cargo", capitalize(resume.role)],
+    ["courses", "Cursos", capitalize(resume.courses)],
+    ["languages", "Idiomas", capitalize(resume.languages || "")],
+    ["city", "Cidade/UF", capitalize(resume.city).replace(/\s*[-/,]\s*([a-z]{2})$/i, (_, uf) => "/" + uf.toUpperCase())],
+  ];
+  if (/^(\+55)?\d{10,11}$/.test(phone))
+    suggestions.push(["phone", "Telefone (Brasil)", phone.replace(/^(\+55)?(\d{2})(\d{4,5})(\d{4})$/, (_, code, a,b,c) => (code ? "+55 " : "") + "("+a+") "+b+"-"+c)]);
+  if (/^\+351\d{9}$/.test(phone)) suggestions.push(["phone","Telefone (Portugal)",phone.replace(/(\+351)(...)(...)(...)/,"$1 $2 $3 $4")]);
+  const changes = suggestions.filter(([key,, value]) => value && value !== resume[key]);
+  return <details className="pd-options">
+    <summary>Sugestões de formatação</summary>
+    {!changes.length && <p>Sem sugestões no momento. Você pode editar os campos diretamente.</p>}
+    {changes.map(([key, label, value]) => <div key={key} className="smart-panel">
+      <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{label} · {value}</p>
+      <button type="button" className="secondary-button" onClick={() => update(key, value)}>Aplicar em {label}</button>
+    </div>)}
+  </details>;
+}
+
 function ExperienceDictation({ append }: { append: (text: string) => void }) {
   const [phase, setPhase] = useState<"closed" | "listening" | "stopping" | "review">("closed");
   const [draft, setDraft] = useState("");
@@ -824,6 +908,14 @@ export default function Home() {
 
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1400);
+  }
+
+  function entry(field: EntryField) {
+    return <EntryBuilder key={field + draftVersion} field={field}
+      append={text => setResume(previous => ({
+        ...previous,
+        [field]: [previous[field], text].filter(Boolean).join("\n"),
+      }))} />;
   }
 
   function applySmartSuggestions() {
@@ -1315,6 +1407,7 @@ export default function Home() {
                   placeholder="Curso, instituição e ano"
                 />
               </label>
+              {entry("education")}
               <label>
                 Cursos
                 <textarea
@@ -1343,6 +1436,7 @@ export default function Home() {
                     : text,
                 }))}
               />
+              {entry("experience")}
               <label>
                 Habilidades
                 <input
@@ -1359,6 +1453,7 @@ export default function Home() {
                   exibe seus próprios campos e mantém os demais guardados no
                   editor.
                 </p>
+                {model <= 1 && <p>Use uma URL por linha. No campo GitHub, também vale @usuário.</p>}
                 {modelExtras[model].map((k) => (
                   <label key={k}>
                     {extraLabels[k][0]}
@@ -1399,7 +1494,9 @@ export default function Home() {
                     )}
                   </label>
                 ))}
+                {modelExtras[model].includes("languages") && entry("languages")}
               </details>
+              <Formatting resume={resume} update={update} />
 
               {model === 6 ? (
                 <p>O modelo ATS usa uma coluna e não inclui foto.</p>
