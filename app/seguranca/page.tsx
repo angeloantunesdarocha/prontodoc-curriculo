@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../site";
 import type { Metadata } from "next";
 import InstitutionalPage from "../_components/InstitutionalPage";
 
@@ -33,7 +34,7 @@ export default function SecurityPage() {
       <section>
         <h2>Relatar problema</h2>
         <p>Falhas técnicas ou suspeitas de segurança podem ser relatadas com descrição do problema, página afetada e forma de reprodução. Não envie senhas nem documentos pessoais.</p>
-        <a className="secondary-button" href="mailto:angeloantunesdarocha@gmail.com?subject=Seguran%C3%A7a%20ProntoDoc">Relatar problema de segurança</a>
+        <a className="secondary-button" href={`mailto:${SITE_EMAIL}?subject=Seguran%C3%A7a%20ProntoDoc`}>Relatar problema de segurança</a>
       </section>
     </InstitutionalPage>
   );

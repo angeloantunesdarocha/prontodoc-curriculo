@@ -2066,13 +2066,6 @@ export default function Home() {
         </details>
       </section>
 
-      <footer>
-        <a className="brand" href="#inicio">
-          <span className="brand-mark">▤</span>ProntoDoc
-        </a>
-        <p>Currículos claros para oportunidades reais.</p>
-        <span>© 2026 ProntoDoc</span>
-      </footer>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../site";
 import type { Metadata } from "next";
 import InstitutionalPage from "../_components/InstitutionalPage";
 
@@ -42,13 +43,13 @@ export default function ContactPage() {
           <article className="guide-card" key={contact.title}>
             <h2>{contact.title}</h2>
             <p>{contact.text}</p>
-            <a className="text-link" href={`mailto:angeloantunesdarocha@gmail.com?subject=${encodeURIComponent(contact.subject)}`}>Enviar e-mail →</a>
+            <a className="text-link" href={`mailto:${SITE_EMAIL}?subject=${encodeURIComponent(contact.subject)}`}>Enviar e-mail →</a>
           </article>
         ))}
       </section>
       <section>
         <h2>Canal principal</h2>
-        <p><a href="mailto:angeloantunesdarocha@gmail.com">angeloantunesdarocha@gmail.com</a></p>
+        <p><a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a></p>
         <p>O ProntoDoc não solicita senha, código de autenticação, dados completos de cartão ou documentos pessoais por e-mail.</p>
       </section>
     </InstitutionalPage>

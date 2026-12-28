@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../../site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -170,7 +171,7 @@ export default async function GuidePage({ params }: PageProps) {
             <span className="kicker">Pergunta da comunidade</span>
             <h2>Tem uma dúvida sobre currículo ou entrevista?</h2>
             <p>Envie uma pergunta real. Ela poderá virar uma resposta pública depois de revisão, sem divulgar seus dados pessoais.</p>
-            <a className="secondary-button" href={`mailto:angeloantunesdarocha@gmail.com?subject=${encodeURIComponent("Dúvida para a Central do Currículo")}&body=${encodeURIComponent(`Olá, ProntoDoc!\n\nMinha dúvida é:\n\nGuia consultado: ${guide.title}\n\nAutorizo a publicação anônima da pergunta: sim/não`)}`}>Enviar minha dúvida</a>
+            <a className="secondary-button" href={`mailto:${SITE_EMAIL}?subject=${encodeURIComponent("Dúvida para a Central do Currículo")}&body=${encodeURIComponent(`Olá, ProntoDoc!\n\nMinha dúvida é:\n\nGuia consultado: ${guide.title}\n\nAutorizo a publicação anônima da pergunta: sim/não`)}`}>Enviar minha dúvida</a>
           </aside>
 
           <aside className="content-cta">
@@ -181,11 +182,6 @@ export default async function GuidePage({ params }: PageProps) {
         </div>
       </article>
 
-      <footer>
-        <Link className="brand" href="/"><span className="brand-mark">▤</span>ProntoDoc</Link>
-        <p><Link href="/sobre">Sobre</Link> · <Link href="/politica-editorial">Editorial</Link> · <Link href="/privacidade">Privacidade</Link> · <Link href="/contato">Contato</Link></p>
-        <span>© 2026</span>
-      </footer>
     </main>
   );
 }

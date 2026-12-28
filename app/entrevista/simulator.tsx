@@ -1,4 +1,5 @@
 "use client";
+import { SITE_EMAIL } from "../site";
 import { accountFetch } from "../account";
 
 import Link from "next/link";
@@ -1060,7 +1061,7 @@ export default function InterviewSimulator() {
           </p>
           <a
             className="secondary-button"
-            href="mailto:angeloantunesdarocha@gmail.com?subject=Comprovante%20Entrevista%20ProntoDoc&body=Ol%C3%A1%2C%20segue%20meu%20comprovante.%0A%0APlano%20comprado%3A%0AE-mail%20usado%20no%20Mercado%20Pago%3A%0AN%C3%BAmero%20da%20opera%C3%A7%C3%A3o%3A"
+            href={`mailto:${SITE_EMAIL}?subject=Comprovante%20Entrevista%20ProntoDoc&body=Ol%C3%A1%2C%20segue%20meu%20comprovante.%0A%0APlano%20comprado%3A%0AE-mail%20usado%20no%20Mercado%20Pago%3A%0AN%C3%BAmero%20da%20opera%C3%A7%C3%A3o%3A`}
           >
             Enviar comprovante por e-mail
           </a>
@@ -1110,13 +1111,6 @@ export default function InterviewSimulator() {
           <small>3 perguntas • 2 min</small>
         </button>
       )}
-      <footer>
-        <Link className="brand" href="/">
-          <span className="brand-mark">▤</span>ProntoDoc
-        </Link>
-        <p>Currículo e entrevista para oportunidades reais.</p>
-        <span>© 2026 ProntoDoc</span>
-      </footer>
     </main>
   );
 }

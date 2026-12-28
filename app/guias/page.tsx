@@ -98,11 +98,6 @@ export default function GuidesPage() {
         <Link className="primary-button" href="/#editor">Criar meu currículo grátis</Link>
       </aside>
 
-      <footer>
-        <Link className="brand" href="/"><span className="brand-mark">▤</span>ProntoDoc</Link>
-        <p><Link href="/sobre">Sobre</Link> · <Link href="/politica-editorial">Política editorial</Link> · <Link href="/privacidade">Privacidade</Link> · <Link href="/contato">Contato</Link></p>
-        <span>© 2026</span>
-      </footer>
     </main>
   );
 }

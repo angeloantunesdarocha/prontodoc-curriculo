@@ -1,3 +1,4 @@
+import { SITE_EMAIL } from "../site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import InstitutionalPage from "../_components/InstitutionalPage";
@@ -52,7 +53,7 @@ export default function PartnershipsPage() {
       <aside className="content-cta">
         <h2>Proponha uma parceria</h2>
         <p>Apresente a instituição, o público atendido e a ação imaginada.</p>
-        <a className="primary-button" href="mailto:angeloantunesdarocha@gmail.com?subject=Parceria%20com%20o%20ProntoDoc">Entrar em contato</a>
+        <a className="primary-button" href={`mailto:${SITE_EMAIL}?subject=Parceria%20com%20o%20ProntoDoc`}>Entrar em contato</a>
       </aside>
     </InstitutionalPage>
   );
