@@ -66,3 +66,50 @@ test("compra vinculada, conta diferente, valor, vendedor e estorno",async()=>{
     }
   } finally {globalThis.fetch=original;process.env=old;}
 });
+
+test("webhook: simulador assinado sem efeitos, falhas reais e trava comercial", async () => {
+  const { POST: webhook } = await import("../app/api/mercadopago/webhook/route");
+  const old = process.env, original = globalThis.fetch;
+  process.env = {...old, VERCEL_ENV:"production", MERCADO_PAGO_ACCESS_TOKEN:"mock",
+    MERCADO_PAGO_WEBHOOK_SECRET:"fixture"};
+  delete process.env.PD_ACCOUNT_ORDERS;
+  const fixture = {type:"payment", action:"payment.created", api_version:"v1",
+    live_mode:false, data:{id:"0"}};
+  const requests:string[] = [];
+  let status = 503;
+  globalThis.fetch = async (url, init) => {
+    requests.push((init?.method ?? "GET")+" "+String(url));
+    return new Response("{}", {status});
+  };
+  const send = async (id:string, body:unknown=fixture, extra="", age=0, key="fixture") => {
+    const ts = Math.floor(Date.now()/1000)-age;
+    const mac = createHmac("sha256",key).update("id:"+id+";request-id:test;ts:"+ts+";").digest("hex");
+    return (await webhook(new Request("https://example.org/?data.id="+id+extra,{
+      method:"POST", body:JSON.stringify(body),
+      headers:{"x-request-id":"test","x-signature":"ts="+ts+",v1="+mac},
+    }))).status;
+  };
+  try {
+    assert.equal(await send("0",fixture,"",0,"wrong"),401);
+    assert.equal(await send("0",fixture,"",601),401);
+    assert.equal(await send("0x"),401);
+    assert.equal(await send("00"),400);
+    assert.equal(await send("0",fixture,"&data.id=123"),400);
+    assert.equal(await send("0",fixture,"&type=order"),400);
+    for (const change of [{live_mode:true},{type:"order"},{action:"order.created"},
+      {api_version:"v2"},{data:{id:"123"}},{data:{id:0}}])
+      assert.equal(await send("0",{...fixture,...change}),400);
+    assert.equal(await send("0",null),400);
+    assert.equal(await send("0"),200);
+    assert.equal(await send("0"),200);
+    assert.equal(await send("0",{...fixture,action:"payment.updated"}),200);
+    assert.equal((await POST(new Request("https://example.org",{method:"POST",
+      body:JSON.stringify({plan:"pdf"})}))).status,503);
+    assert.deepEqual(requests,[]);
+    for (status of [401,404,429,503]) {
+      assert.equal(await send("123",fixture),503);
+      assert.equal(requests.pop(),"GET https://api.mercadopago.com/v1/payments/123");
+      assert.deepEqual(requests,[]);
+    }
+  } finally { process.env=old; globalThis.fetch=original; }
+});
