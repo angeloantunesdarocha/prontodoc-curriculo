@@ -891,10 +891,12 @@ export default function InterviewSimulator() {
                   }}
                 >
                   {voiceState === "fallback"
-                    ? "Voz masculina de reserva do aparelho"
+                    ? "Voz do aparelho"
                     : voiceState === "loading"
                       ? "Preparando a Voz ProntoDoc…"
-                      : "Voz ProntoDoc • masculina • gerada por IA"}
+                      : voiceState === "speaking"
+                        ? "Voz ProntoDoc • masculina • gerada por IA"
+                        : "Leia a pergunta ou toque em Ouvir."}
                 </p>
                 <h2>{questions[index]}</h2>
                 {hint && <div role="status"><strong>Mesma pergunta · sem nota</strong><p>{hint}</p><button className="secondary-button" onClick={()=>{setAnswer("");setHint("")}}>Responder novamente</button></div>}
