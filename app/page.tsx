@@ -489,6 +489,134 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
     </div>
   );
 }
+function ExperienceDictation({ append }: { append: (text: string) => void }) {
+  const [phase, setPhase] = useState<"closed" | "listening" | "stopping" | "review">("closed");
+  const [draft, setDraft] = useState("");
+  const [hint, setHint] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
+  const active = useRef<SpeechRecognitionLike | null>(null);
+  const open = useRef(false);
+  const busy = phase === "listening" || phase === "stopping";
+
+  function disconnect() {
+    const recognition = active.current;
+    active.current = null;
+    if (recognition) {
+      recognition.onresult = recognition.onend = recognition.onerror = null;
+      try { recognition.stop(); } catch { /* Já encerrado pelo navegador. */ }
+    }
+  }
+  useEffect(() => () => disconnect(), []);
+
+  function close() {
+    open.current = false;
+    disconnect();
+    setDraft("");
+    setPhase("closed");
+    button.current?.focus();
+  }
+
+  function start() {
+    if (active.current) return;
+    open.current = true;
+    const browser = window as typeof window & {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const Recognition = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    function review(message: string) {
+      active.current = null;
+      setPhase("review");
+      setHint(message);
+    }
+    if (!Recognition) {
+      review("Ditado indisponível neste navegador. Você pode digitar abaixo.");
+      return;
+    }
+    try {
+      const recognition = new Recognition();
+      active.current = recognition;
+      recognition.lang = "pt-BR";
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.onresult = (event) => {
+        if (active.current === recognition)
+          setDraft(combineSpeechResults(draft, event.results));
+      };
+      recognition.onend = () => {
+        if (active.current === recognition)
+          review("Revise antes de acrescentar. O texto anterior será mantido.");
+      };
+      recognition.onerror = () => {
+        if (active.current === recognition)
+          review("Não consegui ouvir. Confira o microfone ou digite abaixo.");
+      };
+      setPhase("listening");
+      setHint("Ouvindo… Pare o ditado para revisar.");
+      recognition.start();
+    } catch {
+      disconnect();
+      review("Não foi possível iniciar o ditado. Você pode digitar abaixo.");
+    }
+  }
+
+  function stop() {
+    setPhase("stopping");
+    setHint("Finalizando a transcrição…");
+    try { active.current?.stop(); } catch {
+      disconnect();
+      setPhase("review");
+      setHint("Confira o trecho transcrito antes de acrescentar.");
+    }
+  }
+
+  function confirmDraft() {
+    const text = draft.trim();
+    if (!open.current || phase !== "review" || !text) return;
+    close();
+    append(text);
+  }
+
+  return (
+    <div onKeyDown={(event) => {
+      if (event.key === "Escape" && open.current) close();
+    }}>
+      <button
+        type="button"
+        ref={button}
+        className={busy ? "danger-button" : "secondary-button"}
+        disabled={phase === "stopping"}
+        aria-expanded={phase !== "closed"}
+        onClick={busy ? stop : start}
+      >
+        {busy ? "Parar ditado" : phase === "review" ? "🎙️ Ditar mais" : "🎙️ Ditar experiência"}
+      </button>
+      {phase !== "closed" && (
+        <div className="smart-panel">
+          <p role="status">{hint}</p>
+          <label>
+            Rascunho do ditado
+            <textarea
+              data-no-voice="true"
+              value={draft}
+              readOnly={busy}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </label>
+          <div className="inline-actions">
+            <button type="button" className="primary-button" disabled={busy || !draft.trim()} onClick={confirmDraft}>
+              Acrescentar
+            </button>
+            <button type="button" className="secondary-button" onClick={close}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Home() {
   const [resume, setResume] = useState<Resume>(emptyResume);
   const [model, pick] = useState(0);
@@ -516,6 +644,7 @@ export default function Home() {
   function restore(r: Resume) {
     setAutoObjective(false);
     setAutoSkills(false);
+    resetDraft((v) => v + 1);
     setResume(r);
     setPhotoUrl("");
     startNew();
@@ -530,12 +659,10 @@ export default function Home() {
   const [photoUrl, setPhotoUrl] = useState("");
   const [photoFeedback, setPhotoFeedback] = useState("");
   const [jobText, setJobText] = useState("");
-  const [recording, setRecording] = useState(false);
-  const [audioText, setAudioText] = useState("");
+  const [draftVersion, resetDraft] = useState(0);
   const [autoObjective, setAutoObjective] = useState(false);
   const [autoSkills, setAutoSkills] = useState(false);
   const [nameLayout, setNameLayout] = useState<NameLayout>(defaultNameLayout);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
     const pref = localStorage.getItem("pd-template");
@@ -776,62 +903,6 @@ export default function Home() {
       image.src = value;
     };
     reader.readAsDataURL(file);
-  }
-
-  function startVoice() {
-    const speechWindow = window as typeof window & {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const Recognition =
-      speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
-    if (!Recognition) {
-      setNotice(
-        "A gravação por voz não está disponível neste navegador. No Android, tente pelo Chrome.",
-      );
-      return;
-    }
-    const recognition = new Recognition();
-    recognition.lang = "pt-BR";
-    recognition.continuous = true;
-    recognition.interimResults = false;
-    const beforeRecording = audioText;
-    recognition.onresult = (event) => {
-      setAudioText(combineSpeechResults(beforeRecording, event.results));
-    };
-    recognition.onend = () => setRecording(false);
-    recognition.onerror = () => {
-      setRecording(false);
-      setNotice(
-        "Não consegui ouvir. Verifique a permissão do microfone e tente novamente.",
-      );
-    };
-    recognitionRef.current = recognition;
-    recognition.start();
-    setRecording(true);
-  }
-
-  function stopVoice() {
-    recognitionRef.current?.stop();
-    setRecording(false);
-  }
-
-  function organizeAudio() {
-    if (!audioText.trim()) {
-      setNotice("Grave ou digite primeiro o seu relato profissional.");
-      return;
-    }
-    update("experience", audioText.trim());
-    if (!resume.objective) {
-      update(
-        "objective",
-        `Busco uma oportunidade como ${resume.role || "profissional"} para aplicar minha experiência, aprender e contribuir com bons resultados.`,
-        false,
-      );
-    }
-    setNotice(
-      "Relato colocado em Experiências. Revise o texto antes de gerar o currículo.",
-    );
   }
 
   const coverLetter = useMemo(
@@ -1257,11 +1328,21 @@ export default function Home() {
               <label>
                 Experiências
                 <textarea
+                  data-no-voice="true"
                   value={resume.experience}
                   onChange={(event) => update("experience", event.target.value)}
                   placeholder="Cargo, empresa e principais atividades"
                 />
               </label>
+              <ExperienceDictation
+                key={draftVersion}
+                append={(text) => setResume((current) => ({
+                  ...current,
+                  experience: current.experience
+                    ? current.experience + (current.experience.endsWith("\n") ? "" : "\n") + text
+                    : text,
+                }))}
+              />
               <label>
                 Habilidades
                 <input
@@ -1319,39 +1400,6 @@ export default function Home() {
                   </label>
                 ))}
               </details>
-              <fieldset className="smart-panel">
-                <legend>🎙️ Conte sua experiência por voz</legend>
-                <p>
-                  Fale onde trabalhou, o que fazia, cursos e resultados. Você
-                  poderá revisar tudo.
-                </p>
-                <textarea
-                  value={audioText}
-                  onChange={(event) => setAudioText(event.target.value)}
-                  placeholder="Seu relato aparecerá aqui…"
-                />
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    className={recording ? "danger-button" : "secondary-button"}
-                    onClick={recording ? stopVoice : startVoice}
-                  >
-                    {recording ? "■ Parar gravação" : "● Começar a falar"}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={organizeAudio}
-                  >
-                    Usar no currículo
-                  </button>
-                </div>
-                {recording && (
-                  <span className="recording-status">
-                    Ouvindo… fale naturalmente.
-                  </span>
-                )}
-              </fieldset>
 
               {model === 6 ? (
                 <p>O modelo ATS usa uma coluna e não inclui foto.</p>
@@ -1659,6 +1707,7 @@ export default function Home() {
                     if (!confirm("Limpar o rascunho atual?")) return;
                     setPhotoUrl("");
                     setJobText("");
+                    resetDraft((v) => v + 1);
                     setResume(emptyResume);
                     setNameLayout(defaultNameLayout);
                     setAutoObjective(false);
