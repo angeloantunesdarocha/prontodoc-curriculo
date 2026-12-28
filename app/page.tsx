@@ -302,26 +302,40 @@ function buildSmartSuggestions(
 function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [description, describe] = useState("");
   const [status, report] = useState("Preparando PDF…");
-  const view = useRef<HTMLCanvasElement>(null);
+  const view = useRef<HTMLDivElement>(null);
   const large = useRef<HTMLCanvasElement>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const [zoom, resize] = useState(100);
-  function copyPage() {
-    const c = large.current,
-      src = view.current;
-    if (c && src) {
+
+  function copyPage(number: number) {
+    const c = large.current;
+    const src = view.current?.children[number - 1];
+    if (c && src instanceof HTMLCanvasElement) {
       c.width = src.width;
       c.height = src.height;
+      c.setAttribute("aria-label", src.getAttribute("aria-label") || "");
       c.getContext("2d")?.drawImage(src, 0, 0);
+      c.parentElement?.scrollTo(0, 0);
     }
   }
-  useEffect(() => {
-    let stale = false;
-    queueMicrotask(() => { if (!stale) setPage(1); });
-    return () => { stale = true; };
-  }, [generate]);
+  function goTo(number: number) {
+    const list = view.current;
+    const sheet = list?.children[number - 1];
+    if (!list || !(sheet instanceof HTMLCanvasElement)) return;
+    list.scrollTop = sheet.offsetTop;
+    setPage(number);
+    if (modal.current?.open) copyPage(number);
+  }
+  function trackPage() {
+    const list = view.current;
+    if (!list || modal.current?.open) return;
+    const middle = list.scrollTop + list.clientHeight / 2;
+    const next = Array.from(list.children).findIndex(
+      (sheet) => sheet instanceof HTMLCanvasElement && sheet.offsetTop > middle,
+    );
+    setPage(next < 0 ? list.childElementCount || 1 : Math.max(1, next));
+  }
   useEffect(() => {
     let stale = false;
     queueMicrotask(() => { if (!stale) report("Atualizando prévia…"); });
@@ -337,27 +351,31 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
         );
         try {
           if (stale) return;
-          setTotal(pdf.numPages);
-          const current = await pdf.getPage(Math.min(page, pdf.numPages));
-          const viewport = current.getViewport({ scale: 2 });
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.ceil(viewport.width);
-          canvas.height = Math.ceil(viewport.height);
-          const ctx = canvas.getContext("2d");
-          if (!ctx) throw Error();
-          await current.render({ canvas, canvasContext: ctx, viewport })
-            .promise;
-          const content = await current.getTextContent();
-          if (stale || !view.current) return;
-          describe(
-            content.items
+          const sheets = document.createDocumentFragment();
+          for (let n = 1; n <= pdf.numPages; n++) {
+            if (stale) return;
+            const current = await pdf.getPage(n);
+            const viewport = current.getViewport({ scale: 2 });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw Error();
+            await current.render({ canvas, canvasContext: ctx, viewport }).promise;
+            const content = await current.getTextContent();
+            const description = content.items
               .map((item) => ("str" in item ? item.str : ""))
-              .join(" "),
-          );
-          view.current.width = canvas.width;
-          view.current.height = canvas.height;
-          view.current.getContext("2d")?.drawImage(canvas, 0, 0);
-          if (modal.current?.open) copyPage();
+              .join(" ");
+            canvas.setAttribute("role", "img");
+            canvas.setAttribute("aria-label", "Prévia do currículo em PDF, página " + n + ". " + description);
+            sheets.append(canvas);
+          }
+          if (stale || !view.current) return;
+          view.current.replaceChildren(sheets);
+          setTotal(pdf.numPages);
+          setPage(1);
+          view.current.scrollTop = 0;
+          if (modal.current?.open) copyPage(1);
           report("");
         } finally {
           await pdf.cleanup();
@@ -373,9 +391,9 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
       stale = true;
       clearTimeout(timer);
     };
-  }, [generate, page]);
+  }, [generate]);
   return (
-    <div>
+    <div className="pd-reader">
       <div role="status" style={{ marginBottom: 8, fontSize: 14 }}>
         {status || "Página " + page + " de " + total + " · A4"}
       </div>
@@ -384,14 +402,14 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
           <button
             type="button"
             disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => goTo(page - 1)}
           >
             Anterior
           </button>
           <button
             type="button"
             disabled={page >= total}
-            onClick={() => setPage(page + 1)}
+            onClick={() => goTo(page + 1)}
           >
             Próxima página
           </button>
@@ -403,7 +421,7 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
         disabled={!!status}
         onClick={() => {
           resize(100);
-          copyPage();
+          copyPage(page);
           modal.current?.showModal();
         }}
       >
@@ -414,7 +432,7 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
           <button
             type="button"
             disabled={page <= 1 || !!status}
-            onClick={() => setPage(page - 1)}
+            onClick={() => goTo(page - 1)}
             aria-label="Página anterior"
           >
             ‹
@@ -425,7 +443,7 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
           <button
             type="button"
             disabled={page >= total || !!status}
-            onClick={() => setPage(page + 1)}
+            onClick={() => goTo(page + 1)}
             aria-label="Avançar página"
           >
             ›
@@ -455,25 +473,18 @@ function ResumePreview({ generate }: { generate: () => Promise<Blob> }) {
           {status}
           <canvas
             ref={large}
-            aria-label={description}
             style={{ width: zoom + "%", display: status ? "none" : "block" }}
           />
         </section>
       </dialog>
-      <canvas
+      <div
         ref={view}
-        role="img"
-        aria-label={
-          "Prévia do currículo em PDF, página " + page + ". " + description
-        }
-        style={{
-          display: "block",
-          width: "100%",
-          aspectRatio: "210/297",
-          background: "white",
-          boxShadow: "0 4px 20px #1233",
-          visibility: status ? "hidden" : "visible",
-        }}
+        className="pd-sheets"
+        role="region"
+        aria-label="Páginas do currículo"
+        tabIndex={0}
+        onScroll={trackPage}
+        hidden={!!status}
       />
     </div>
   );
