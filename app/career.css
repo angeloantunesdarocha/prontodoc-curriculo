@@ -421,3 +421,58 @@ dialog.pd-zoom {
 body:has(.pd-zoom[open]) {
   overflow: hidden;
 }
+
+.pd-sheets canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 210 / 297;
+  background: white;
+}
+@media screen {
+  .pd-preview, .pd-reader {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+  }
+  .pd-preview {
+    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 120px);
+  }
+  .pd-sheets {
+    position: relative;
+    width: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+    background: #e1e8ee;
+  }
+  .pd-sheets canvas + canvas { margin-top: 12px; }
+}
+@media screen and (max-width: 900px), screen and (max-height: 520px) {
+  .pd-preview { position: static; max-height: none; }
+  .pd-sheets { max-height: 75vh; max-height: 75dvh; }
+}
+@media print {
+  body:has(.pd-sheets) { overflow: visible; }
+  body:has(.pd-sheets) > :not(main),
+  main:has(.pd-sheets) > :not(.builder),
+  .builder:has(.pd-sheets) > :not(.builder-grid),
+  .builder-grid:has(.pd-sheets) > :not(.pd-preview),
+  .pd-preview > :not(.pd-reader),
+  .pd-reader > :not(.pd-sheets) { display: none !important; }
+  main:has(.pd-sheets), .builder:has(.pd-sheets), .builder-grid:has(.pd-sheets), .builder-preview.pd-preview {
+    display: block;
+    position: static;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .pd-sheets canvas { break-inside: avoid; }
+  .pd-sheets canvas + canvas { break-before: page; }
+}
