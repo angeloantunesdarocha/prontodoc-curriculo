@@ -181,11 +181,6 @@ export default async function GuidePage({ params }: PageProps) {
         </div>
       </article>
 
-      <footer>
-        <Link className="brand" href="/"><span className="brand-mark">▤</span>ProntoDoc</Link>
-        <p><Link href="/sobre">Sobre</Link> · <Link href="/politica-editorial">Editorial</Link> · <Link href="/privacidade">Privacidade</Link> · <Link href="/contato">Contato</Link></p>
-        <span>© 2026</span>
-      </footer>
     </main>
   );
 }

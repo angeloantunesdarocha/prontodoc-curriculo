@@ -148,21 +148,49 @@ const softwareJsonLd = {
   },
 };
 
-const institutionalLinks = [
-  ["Como funciona", "/como-funciona"],
-  ["Guias", "/guias"],
-  ["Currículo", "/guias/curriculo"],
-  ["Entrevista", "/guias/entrevista"],
-  ["Profissões", "/guias/profissoes"],
-  ["Sobre", "/sobre"],
-  ["Autor", "/autor/angelo-antunes"],
-  ["Política editorial", "/politica-editorial"],
-  ["Segurança", "/seguranca"],
-  ["Privacidade", "/privacidade"],
-  ["Termos", "/termos"],
-  ["Contato", "/contato"],
-  ["Parcerias", "/parcerias"],
+const footerGroups = [
+  ["ProntoDoc", [["Como funciona", "/como-funciona"], ["Sobre", "/sobre"], ["Contato", "/contato"], ["Parcerias", "/parcerias"]]],
+  ["Conteúdo", [["Guias", "/guias"], ["Currículo", "/guias/curriculo"], ["Entrevista", "/guias/entrevista"], ["Profissões", "/guias/profissoes"]]],
+  ["Transparência", [["Privacidade", "/privacidade"], ["Termos de uso", "/termos"], ["Segurança", "/seguranca"], ["Política editorial", "/politica-editorial"]]],
 ] as const;
+
+// Só exibir perfis oficiais confirmados.
+const profiles: Partial<Record<"Facebook" | "Instagram", string>> = {};
+
+function SiteFooter() {
+  return (
+    <footer className="pd-footer" aria-label="ProntoDoc">
+      <div className="pd-footer-grid">
+        <div>
+          <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">▤</span>ProntoDoc</Link>
+          <p>Currículos claros para oportunidades reais.</p>
+          <div className="pd-networks">
+            {(["Facebook", "Instagram"] as const).map(name => {
+              const href = profiles[name];
+              if (!href || !href.match(new RegExp("^https://(www[.])?" + name.toLowerCase() + "[.]com/[^/?#]+"))) return null;
+              return <a key={name} href={href} aria-label={"ProntoDoc no " + name} rel="me noreferrer">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                  {name === "Facebook" ? <path d="M14 22v-9h3l.5-3H14V8c0-1.5.6-2 2-2h2V2h-3c-3 0-5 2-5 5v3H7v3h3v9z"/> :
+                    <g stroke="currentColor" strokeWidth="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".5"/></g>}
+                </svg>
+              </a>;
+            })}
+          </div>
+        </div>
+        {footerGroups.map(([title, links]) => (
+          <nav key={title} aria-label={"Rodapé · " + title}>
+            <strong>{title}</strong>
+            {links.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
+          </nav>
+        ))}
+      </div>
+      <div className="pd-credits">
+        <span>© 2026 ProntoDoc · <Link href="/autor/angelo-antunes">{AUTHOR_NAME}</Link></span>
+        <a href="/feed.xml" type="application/rss+xml">RSS</a>
+      </div>
+    </footer>
+  );
+}
 
 export default function RootLayout({
   children,
@@ -183,30 +211,7 @@ export default function RootLayout({
         )}
         <VoiceFieldEnhancer />
         {children}
-        <footer
-          aria-label="Informações e áreas do ProntoDoc"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "0.7rem 1.15rem",
-            padding: "1.25rem 1rem",
-            borderTop: "1px solid #dbe2ee",
-            background: "#ffffff",
-            fontSize: "0.88rem",
-            lineHeight: 1.4,
-          }}
-        >
-          {institutionalLinks.map(([label, href]) => (
-            <Link key={href} href={href}>
-              {label}
-            </Link>
-          ))}
-          <a href="/feed.xml" type="application/rss+xml">
-            RSS
-          </a>
-        </footer>
+        <SiteFooter />
       </body>
     </html>
   );

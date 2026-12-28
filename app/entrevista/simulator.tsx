@@ -1110,13 +1110,6 @@ export default function InterviewSimulator() {
           <small>3 perguntas • 2 min</small>
         </button>
       )}
-      <footer>
-        <Link className="brand" href="/">
-          <span className="brand-mark">▤</span>ProntoDoc
-        </Link>
-        <p>Currículo e entrevista para oportunidades reais.</p>
-        <span>© 2026 ProntoDoc</span>
-      </footer>
     </main>
   );
 }
