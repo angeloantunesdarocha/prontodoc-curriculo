@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "node scripts/pd-preview-relay-once.mjs && npm run build:vercel"
+  "buildCommand": "npm run build:vercel"
 }
