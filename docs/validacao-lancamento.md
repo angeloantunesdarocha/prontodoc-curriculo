@@ -31,8 +31,11 @@
 - [x] A rota Next.js processou a notificação do simulador oficial pela ponte temporária na prévia. O teste usou uma compra já aprovada.
 - [ ] Ao encerrar o diagnóstico, retirar a URL temporária do modo de teste antes de remover a função e o segredo específicos.
 - Referências oficiais — [proteção da Vercel](https://vercel.com/docs/deployment-protection), [escopo das exceções](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/deployment-protection-exceptions) e [notificações do Checkout Pro](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/payment-notifications).
-- [ ] Conferir o espaçamento de Minhas compras no celular após a correção. Revalidar editor, importação, prévia multipágina, áudio, entrevista, transcrição e PDF em telas pequenas e grandes.
-- [ ] Na versão candidata, conferir SHA do PR em rascunho e do alias, executar `npm run lint`, `npm test` e `npm run build:vercel`. Verificar que o link de uma URL temporária abre a prévia estável sem repassar parâmetros de origem.
+- [x] Em 28/12, Chromium local a 360 e 1366 px, sem rolagem horizontal. Minhas compras preservou 12 px antes do suporte, inclusive com plano simulado. Editor e PDF gratuito de duas páginas A4 com 65 itens, reimportação até o último item e preenchimento via DOCX confirmados. Três respostas geraram diagnóstico nas duas larguras.
+- [x] Em bfbc3b1, a entrevista identifica a voz do aparelho e deixa de anunciar voz de IA em repouso. Regressão com síntese e reconhecimento simulados em pt-BR. Não houve captura pessoal ou chamada paga.
+- [ ] Conferir som e microfone físicos na versão final, se disponíveis.
+- [x] bfbc3b1 passou lint, 31 testes de lógica, 1 de HTML, vinext e Next.js. No servidor local, 59 URLs únicas responderam 200 com canonical correspondente. Robots e sitemap responderam 200.
+- [ ] Conferir link temporário para a prévia estável sem repassar parâmetros de origem.
 
 ## Auditoria de acesso externo em 27/12/2026
 
@@ -45,7 +48,9 @@
 
 ## Produção e busca
 
-- [ ] Com autorização, configurar no escopo de produção PD_ACCOUNT_ORDERS=enabled, SUPABASE_SECRET_KEY, MERCADO_PAGO_ACCESS_TOKEN e MERCADO_PAGO_WEBHOOK_SECRET. Conferir origem canônica, OAuth, vendedor correto e endpoint /api/mercadopago/webhook. Manter credenciais de teste e recuperação temporária fora desse escopo.
+- [x] Prova local do bloqueio comercial em modo production com rede simulada. Seis estados ausentes ou inválidos de PD_ACCOUNT_ORDERS retornaram 503 para plano válido. Com enabled, usuário anônimo recebeu 401. Zero acessos externos. Conta e verificação de assinatura continuaram ativas.
+- [ ] Manter PD_ACCOUNT_ORDERS ausente em Production. A versão anterior 9d260b6 não tem essa trava. Não associar o token comercial a builds antigos. Após revisão e autorização, usar build de produção com a trava confirmada, SUPABASE_SECRET_KEY, MERCADO_PAGO_ACCESS_TOKEN e MERCADO_PAGO_WEBHOOK_SECRET exclusivos do ambiente. Validar vendedor, OAuth e entrega direta antes de autorizar vendas.
+- [ ] Só com autorização de abertura comercial, configurar PD_ACCOUNT_ORDERS como enabled em Production e reconstruir. Para suspender vendas, retornar ao build de checkout bloqueado e retirar a variável de produção. Não remover registros financeiros.
 - [x] Referência de reversão consultada em 27/12, produção READY no commit 9d260b6bc942228da9ca5c624f489fbca88a3c04. As quatro variáveis de compra acima estavam restritas à prévia. O checkout da versão candidata retorna 503 sem habilitação explícita.
 - [ ] Reconfirmar a versão de reversão imediatamente antes da promoção. Exigir autorização explícita para promoção após as verificações. Não promover artefato construído com variáveis públicas de prévia.
 - [ ] Após publicação autorizada, validar resposta 200 e canonical das URLs públicas, /robots.txt e /sitemap.xml. Conferir noindex em /sucesso e ausência de URLs privadas no sitemap.
