@@ -3,6 +3,8 @@ import { SITE_EMAIL } from "../site";
 import { accountFetch } from "../account";
 
 import Link from "next/link";
+import { claimPractice } from "../../lib/radar-access";
+import { radarTopic } from "../../lib/vacancy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { interviewReportPDF } from "../files";
 import { combineSpeechResults } from "../../lib/speech";
@@ -127,6 +129,8 @@ export default function InterviewSimulator() {
   const [recording, setRecording] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [notice, setNotice] = useState("");
+  const [checked, setChecked] = useState(false);
+  const claiming = useRef(false);
   const [entitlement, setEntitlement] = useState<PlanId | null>(null);
   const [level, difficulty] = useState("Básico");
   const [tone, changeTone] = useState("Direto");
@@ -194,7 +198,8 @@ export default function InterviewSimulator() {
           ) || null,
         ),
       )
-      .catch(() => {});
+      .catch(() => {})
+      .finally(()=>setChecked(true));
 
     const cachedAudio = audioCacheRef.current;
     return () => {
@@ -211,6 +216,19 @@ export default function InterviewSimulator() {
     entitlement === "interview" ||
     entitlement === "vacancy" ||
     entitlement === "journey";
+  const [radar, setRadar] = useState<string[]>([]);
+  useEffect(() => {
+    const hash = location.hash;
+    if (!hash.startsWith("#radar=") || hash.length > 2000) return;
+    try {
+      const topics = JSON.parse(decodeURIComponent(hash.slice(7)));
+      if (!Array.isArray(topics) || topics.length > 3) return;
+      const safe = topics.filter(t => radarTopic(t?.label) && typeof t.found === "boolean");
+      queueMicrotask(() => setRadar(safe.map(t => t.found
+        ? "Qual situação real demonstra " + t.label + " no seu currículo? O que você fez e qual foi o resultado?"
+        : "Como você se prepararia para uma tarefa que exige " + t.label + "?")));
+    } catch { /* Invalid fragment: retain standard interview. */ }
+  }, []);
   const questionLimit = premium ? 12 : 3;
   const questions = useMemo(() => {
     const roleQuestion = role.trim()
@@ -235,6 +253,7 @@ export default function InterviewSimulator() {
           ? " Dê um exemplo concreto."
           : "";
     return [
+      ...radar,
       opening,
       profile
         ? "Qual exemplo do seu currículo demonstra sua preparação para o cargo?"
@@ -245,7 +264,7 @@ export default function InterviewSimulator() {
     ]
       .slice(0, 12)
       .map((q, i) => prompt + (follow[i] || q) + depth);
-  }, [mode, role, level, tone, kind, follow, profile]);
+  }, [mode, role, level, tone, kind, follow, profile, radar]);
   const complete =
     started && (index >= questionLimit || index >= questions.length);
   const average = answers.length
@@ -356,7 +375,22 @@ export default function InterviewSimulator() {
     }
   }
 
-  function startInterview() {
+  async function startInterview() {
+    if (!checked) return setNotice("Verificando seu plano. Tente novamente em instantes.");
+    if (!premium) {
+      if(claiming.current || started) return;
+      claiming.current=true;
+      try {
+        if (!(await claimPractice())) {
+          setNotice("Você já iniciou o simulado gratuito neste navegador. Para treinar novamente, consulte os planos.");
+          document.querySelector("#simulador")?.scrollIntoView();
+          return;
+        }
+      } catch {
+        setNotice("Não foi possível verificar o simulado. Permita armazenamento local e tente novamente.");
+        return;
+      } finally { claiming.current=false; }
+    }
     replace({});
     setAnswers([]); setHint("");
     setIndex(0);
@@ -423,7 +457,7 @@ export default function InterviewSimulator() {
     setHint("");
     let nextQ = questions[index + 1];
     const n = index + 1;
-    if (n === 2 || n === 6)
+    if (n >= radar.length && (n === 2 || n === 6))
       nextQ = "Conte uma situação de estudo ou trabalho. Que ação foi sua e que resultado você observou?";
     if ((trial && mode !== "primeiro") || (ai && premium)) {
       wait(true);
@@ -588,7 +622,7 @@ export default function InterviewSimulator() {
               🎤
             </span>
             <strong>Começar teste grátis</strong>
-            <small>3 perguntas • cerca de 2 minutos</small>
+            <small>Um único treino de 3 perguntas. Conclua sem recarregar.</small>
             <i aria-hidden="true" />
             <i aria-hidden="true" />
             <i aria-hidden="true" />
@@ -600,6 +634,7 @@ export default function InterviewSimulator() {
         {!started ? (
           <div className="interview-setup">
             <span className="kicker">Personalização opcional</span>
+            {radar.length > 0 && <p>Treino do Radar · {radar.length} perguntas adaptadas. <button type="button" onClick={()=>setRadar([])}>Usar treino padrão</button></p>}
             <h2>Comece agora ou adapte o treino à sua vaga</h2>
             <p className="setup-intro">
               Você não precisa preencher nada para experimentar. Toque no botão
@@ -669,7 +704,7 @@ export default function InterviewSimulator() {
               onClick={startInterview}
             >
               🎤 Começar entrevista agora
-              <small>3 perguntas grátis • aproximadamente 2 minutos</small>
+              <small>Um simulado gratuito por navegador. O início consome a tentativa.</small>
             </button>
             <details className="customize-interview">
               <summary>Quero personalizar para um cargo ou vaga</summary>
@@ -861,9 +896,9 @@ export default function InterviewSimulator() {
                 </button>
               </div>
             )}
-            <button className="secondary-button" onClick={startInterview}>
+            {premium && <button className="secondary-button" onClick={startInterview}>
               Treinar novamente
-            </button>
+            </button>}
           </div>
         ) : (
           <div className="interview-session">
@@ -1004,7 +1039,7 @@ export default function InterviewSimulator() {
               id: "",
               name: "Treino grátis",
               price: "R$ 0",
-              text: "3 perguntas e diagnóstico básico",
+              text: "Um simulado de 3 perguntas e diagnóstico básico",
               button: "Começar agora",
             },
             {

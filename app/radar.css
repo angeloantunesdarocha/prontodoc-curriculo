@@ -1,0 +1,51 @@
+.pd-radar {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  color: #203951;
+}
+.pd-radar details {
+  padding: 12px;
+  background: white;
+  border: 1px solid #c8dbed;
+  border-radius: 12px;
+  min-width: 0;
+}
+.pd-radar summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #104f88;
+}
+.pd-radar p,
+.pd-radar label {
+  white-space: pre-line;
+  display: block;
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pd-radar textarea {
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0;
+  font-size: 16px;
+}
+.pd-radar button:not(.primary-button) {
+  background: white;
+  border: 1px solid #9bb3cc;
+  color: #154a75;
+  border-radius: 10px;
+  padding: 10px;
+  cursor: pointer;
+}
+.pd-radar input[type="checkbox"] {
+  width: auto;
+  display: inline;
+}
+.radar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
