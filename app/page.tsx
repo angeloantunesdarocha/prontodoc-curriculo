@@ -713,6 +713,12 @@ export default function Home() {
   const clean = resumeAccess(active);
   const model = clean ? preferredModel : 0;
   const kit = active.some((x) => ["kit", "vacancy", "journey"].includes(x));
+  const canCopy = kit || active.includes("versions");
+  const [owner, setOwner] = useState("");
+  const [slot, setSlot] = useState(0);
+  const [target, setTarget] = useState("");
+  const [saveError, setSaveError] = useState(false);
+  const returnToOriginal = useRef(()=>{});
   const lastVisual = useRef(0);
   function switchStyle(style: ResumeStyle) {
     if (style === "vaga" && !validCopy) {
@@ -750,6 +756,13 @@ export default function Home() {
   const [entitlement, setEntitlement] = useState<PlanId | null>(null);
   const [resumeStyle, setResumeStyle] = useState<ResumeStyle>("visual");
   const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
+  useEffect(() => {
+    const resetOnReturn = (event: PageTransitionEvent) => {
+      if (event.persisted) setCheckoutLoading(null);
+    };
+    window.addEventListener("pageshow", resetOnReturn);
+    return () => window.removeEventListener("pageshow", resetOnReturn);
+  }, []);
   const [notice, setNotice] = useState("");
   const [photoChoice, setPhotoChoice] = useState<PhotoChoice>("no");
   const [photoUrl, setPhotoUrl] = useState("");
@@ -837,7 +850,9 @@ export default function Home() {
     }
 
     let revision = 0;
-    const refresh = (signedIn = false) => {
+    const refresh = (signedIn = false, account = "") => {
+      returnToOriginal.current();
+      setOwner(account);
       setPurchaseStatus("loading");
       const current = ++revision;
       setActive([]);
@@ -860,7 +875,7 @@ export default function Home() {
         });
     };
     const sub = db?.auth.onAuthStateChange((event, session)=>{
-      if (event !== "TOKEN_REFRESHED") setTimeout(() => refresh(!!session), 0);
+      if (event !== "TOKEN_REFRESHED") setTimeout(() => refresh(!!session, session?.user.id), 0);
     });
     if (!sub) queueMicrotask(() => refresh());
     const route = () => {
@@ -873,24 +888,26 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || slot) return;
     localStorage.setItem("pd-template", [preferredModel, lang].join(","));
     window.localStorage.setItem("prontodoc-resume", JSON.stringify(resume));
-  }, [resume, editing, preferredModel, lang]);
+  }, [resume, editing, preferredModel, lang, slot]);
 
   useEffect(() => {
+    if (slot) return;
     window.localStorage.setItem(
       "prontodoc-smart-auto",
       JSON.stringify({ objective: autoObjective, skills: autoSkills }),
     );
-  }, [autoObjective, autoSkills]);
+  }, [autoObjective, autoSkills, slot]);
 
   useEffect(() => {
+    if (slot) return;
     window.localStorage.setItem(
       "prontodoc-name-layout",
       JSON.stringify(nameLayout),
     );
-  }, [nameLayout]);
+  }, [nameLayout, slot]);
 
   const smartSuggestions = useMemo(
     () =>
@@ -998,6 +1015,48 @@ export default function Home() {
   const displayedResume = useMemo(() =>
     resumeStyle === "vaga" && validCopy ? {...resume,...validCopy} : resume,
     [resume, resumeStyle, validCopy]);
+  const currentDraft = useMemo(() => ({
+    resume, preferredModel, lang, nameLayout, jobText, photoChoice, photoUrl,
+    autoObjective, autoSkills, resumeStyle, changes:validCopy, target,
+  }), [resume, preferredModel, lang, nameLayout, jobText, photoChoice, photoUrl,
+    autoObjective, autoSkills, resumeStyle, validCopy, target]);
+  type Draft = typeof currentDraft;
+  const original = useRef<Draft | null>(null);
+  const copyKey = (i:number) => "pd-application-v1:"+owner+":"+i;
+  function openCopy(i:number) {
+    if (i===slot || (i && !canCopy)) return;
+    if (!slot) original.current=currentDraft;
+    let next=original.current;
+    if (!next) return;
+    try {
+      if (i) {
+        const raw=localStorage.getItem(copyKey(i));
+        next=raw ? JSON.parse(raw) as Draft : {
+          ...next, resume:{...next.resume,...(next.resumeStyle==="vaga"?next.changes:null)},
+          target:"", changes:null, jobText:"", resumeStyle:next.preferredModel===6?"ats":"visual",
+          autoObjective:false, autoSkills:false
+        };
+        if (!next.resume || typeof next.resume.name!=="string" || !models[next.preferredModel]) throw Error();
+      }
+    } catch { setNotice("Não foi possível abrir a cópia. Os dados salvos foram preservados."); return; }
+    cancelPhotoLoad();
+    resetDraft(v=>v+1);
+    setSlot(i); setResume(next.resume); pick(next.preferredModel); language(next.lang);
+    setNameLayout(next.nameLayout); setJobText(next.jobText); setTarget(next.target);
+    setSaved(false); setNotice("");
+    setPhotoChoice(next.photoChoice); setPhotoUrl(next.photoUrl);
+    setAutoObjective(next.autoObjective); setAutoSkills(next.autoSkills);
+    setApproved(next.changes?{source:next.resume,changes:next.changes}:null);
+    setResumeStyle(next.resumeStyle); setSaveError(false);
+  }
+  useEffect(()=>{
+    if (!slot || !canCopy) return;
+    try {
+      localStorage.setItem("pd-application-v1:"+owner+":"+slot,JSON.stringify(currentDraft));
+      queueMicrotask(()=>setSaveError(false));
+    } catch { queueMicrotask(()=>setSaveError(true)); }
+  },[slot,owner,canCopy,currentDraft]);
+  useEffect(()=>{ returnToOriginal.current=()=>openCopy(0); });
   function undoRadar() {
     setApproved(null);
     if (resumeStyle === "vaga") setResumeStyle(model === 6 ? "ats" : "visual");
@@ -1065,14 +1124,14 @@ export default function Home() {
 
   const coverLetter = useMemo(
     () =>
-      `Olá,\n\nMeu nome é ${resume.name || "candidato(a)"} e gostaria de me candidatar a uma oportunidade como ${resume.role || "profissional"}. ${resume.objective || "Tenho interesse em contribuir com a equipe, aprender e gerar bons resultados."}\n\n${[resume.education, resume.courses, resume.skills].filter(Boolean).join("\n")}\n\nAgradeço pela atenção e fico à disposição para uma entrevista.\n\nAtenciosamente,\n${resume.name || "Seu nome"}`,
-    [resume],
+      `Olá,\n\nMeu nome é ${displayedResume.name || "candidato(a)"} e gostaria de me candidatar a uma oportunidade como ${displayedResume.role || "profissional"}${target.trim() ? " ("+target.trim()+")" : ""}. ${displayedResume.objective || "Tenho interesse em contribuir com a equipe, aprender e gerar bons resultados."}\n\n${[displayedResume.education, displayedResume.courses, displayedResume.skills].filter(Boolean).join("\n")}\n\nAgradeço pela atenção e fico à disposição para uma entrevista.\n\nAtenciosamente,\n${displayedResume.name || "Seu nome"}`,
+    [displayedResume, target],
   );
 
   const whatsappMessage = useMemo(
     () =>
-      `Olá! Meu nome é ${resume.name || "seu nome"}. Tenho interesse na oportunidade de ${resume.role || "trabalho"} e gostaria de encaminhar meu currículo para avaliação. Fico à disposição para conversar. Obrigado(a)!`,
-    [resume],
+      `Olá! Meu nome é ${displayedResume.name || "seu nome"}. Tenho interesse na oportunidade de ${displayedResume.role || "trabalho"}${target.trim() ? " ("+target.trim()+")" : ""} e gostaria de encaminhar meu currículo para avaliação. Fico à disposição para conversar. Obrigado(a)!`,
+    [displayedResume, target],
   );
 
   async function startCheckout(plan: PlanId) {
@@ -1146,7 +1205,7 @@ export default function Home() {
       const href = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = href;
-      link.download = cvFilename(displayedResume.name, lang);
+      link.download = (slot ? "Versao-"+slot+"-" : "") + cvFilename(displayedResume.name, lang);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1190,7 +1249,7 @@ export default function Home() {
           <span className="kicker">Seu currículo</span>
           <h2>Preencha, revise e baixe</h2>
           <p>
-            {saved
+            {saveError ? "Cópia ainda não salva." : saved
               ? "Alterações salvas neste aparelho."
               : `${progress}% preenchido`}
           </p>
@@ -1208,7 +1267,17 @@ export default function Home() {
               className="resume-form"
               onSubmit={(event) => event.preventDefault()}
             >
-              <Review data={resume} apply={restore} />
+              {canCopy && <section className="pd-copies" aria-label="Currículos por candidatura">
+                <strong>Três versões independentes</strong>
+                <p>Na primeira abertura, cada versão copia o original. Edite os campos ou use o Radar para adaptar à vaga. Os dados e a foto ficam neste navegador. Baixe o PDF de cada versão separadamente.</p>
+                <div>{["Original","Versão 1","Versão 2","Versão 3"].map((label,i)=>
+                  <button key={i} type="button" aria-pressed={slot===i} disabled={processingPhoto || (saveError && slot!==i)} onClick={()=>openCopy(i)}>{label}</button>)}</div>
+                {!!slot && <label>Empresa ou identificação da vaga
+                  <input maxLength={80} value={target} onChange={e=>setTarget(e.target.value)} placeholder="Ex.: Loja Centro" />
+                </label>}
+                {saveError && <p role="alert">Sem espaço para salvar. Baixe seu PDF e libere espaço ou retire a foto antes de trocar de versão.</p>}
+              </section>}
+              <Review key={slot} data={resume} apply={restore} />
               <label>
                 Modelo
                 <select value={model} onChange={(e) => choose(+e.target.value)}>
@@ -1845,6 +1914,7 @@ export default function Home() {
                     undoRadar();
                     setJobText("");
                     resetDraft((v) => v + 1);
+                    setTarget("");
                     setResume(emptyResume);
                     setNameLayout(defaultNameLayout);
                     setAutoObjective(false);
@@ -1896,7 +1966,7 @@ export default function Home() {
       <Workspace
         active={active}
         purchaseStatus={purchaseStatus}
-        resume={resume}
+        resume={displayedResume}
         restore={restore}
         kit={kit}
         letter={coverLetter}
@@ -1915,7 +1985,7 @@ export default function Home() {
                   versions: "3 versões",
                   kit: "Kit Candidatura",
                   interview: "Entrevista Completa",
-                  vacancy: "Preparação para a Vaga",
+                  vacancy: "Carreira Completa",
                   journey: "Jornada de Contratação",
                 }[entitlement]
               }
@@ -1928,7 +1998,7 @@ export default function Home() {
           ) && (
             <div className="delivery-card">
               <h3>Três versões do currículo</h3>
-              <p>Escolha o estilo e baixe cada versão em PDF.</p>
+              <p>No editor, abra cada versão, adapte à vaga e baixe seu PDF. Os estilos abaixo mudam apenas a apresentação.</p>
               <div
                 className="style-buttons"
                 role="group"
@@ -1994,10 +2064,9 @@ export default function Home() {
             ["interview", "vacancy", "journey"].includes(p),
           ) && (
             <div className="delivery-card">
-              <h3>Entrevista por voz liberada</h3>
+              <h3>Simulado completo liberado</h3>
               <p>
-                Treine perguntas adaptadas ao cargo e receba seu relatório de
-                preparação.
+                Treine com 20 perguntas por novo simulado e receba seu relatório. Use texto ou a voz do navegador quando disponível.
               </p>
               <a className="primary-button compact-button" href="/entrevista">
                 Abrir simulador de entrevista
@@ -2055,7 +2124,7 @@ export default function Home() {
       <Prices
         buy={startCheckout}
         start={() => startNew()}
-        busy={!!checkoutLoading}
+        busy={checkoutLoading}
       />
       <section className="faq section" id="duvidas">
         <div className="section-heading">
@@ -2093,7 +2162,7 @@ export default function Home() {
           <summary>Posso treinar uma entrevista?</summary>
           <p>
             Sim. A Entrevista ProntoDoc oferece três perguntas grátis e planos
-            com até 12 perguntas, análise das respostas e preparação direcionada
+            com 20 perguntas por simulado completo, análise das respostas e preparação direcionada
             à vaga.
           </p>
         </details>

@@ -63,6 +63,7 @@ export function Radar({
           body: JSON.stringify({ url: s }),
           signal,
         });
+        if(res.status===410){if(!signal.aborted)tell("O Greenhouse redirecionou para uma página de erro. Confira se a vaga ainda está publicada ou cole a descrição aqui.");return}
         if (!res.ok) throw Error();
         const data = await res.json();
         if (signal.aborted) return;

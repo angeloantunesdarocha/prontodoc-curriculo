@@ -209,7 +209,9 @@ export async function importJob(
     signal.throwIfAborted();
     const page = await fetchPage(url, signal);
     if (!page.redirect) return extract(page.html || "");
-    url = board(new URL(page.redirect, url).href);
+    const target=new URL(page.redirect,url);
+    if(url.hostname.endsWith(".greenhouse.io") && target.origin===url.origin && target.searchParams.get("error")==="true") throw Error("board_unavailable");
+    url = board(target.href);
   }
   throw Error(blocked);
 }

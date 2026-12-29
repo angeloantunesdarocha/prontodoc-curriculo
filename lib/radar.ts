@@ -31,7 +31,7 @@ export function recommend(
       ? first
       : "")
   )
-    .split(/[|•;]/)[0]
+    .split(/[|•;]|[.,]?\s+(?=(?:requisitos|responsabilidades|diferenciais|atribuições|atividades|qualificações)\s*:)/i)[0]
     .trim();
   const title =
     /^[\p{L}][\p{L} ,.()#+/-]{2,74}$/u.test(candidate) &&

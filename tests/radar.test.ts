@@ -128,3 +128,14 @@ test("PDF local em todos os planos e dois modelos", async () => {
       }
     }
 });
+test("mesmos cinco critérios em parágrafo ou lista, sem inventar",()=>{
+ const job="Cargo: Assistente administrativo. Requisitos: Excel avançado, Inglês fluente, atendimento ao cliente. Responsabilidades: controle de estoque. Diferenciais: organização de documentos";
+ const a=compare(job,cv);
+ assert.equal(a.items.length,5);
+ assert.deepEqual(a.items.map(i=>i.group),[0,0,0,1,2]);
+ assert.equal(recommend(job,cv,a).role,"Assistente administrativo");
+ assert.deepEqual(a.matched,[]);
+});
+test("Greenhouse indisponível não importa listagem",async()=>{
+ await assert.rejects(importJob("https://job-boards.greenhouse.io/c6bank/jobs/4688124005",AbortSignal.timeout(1000),async()=>({redirect:"/c6bank?error=true"})),/board_unavailable/);
+});

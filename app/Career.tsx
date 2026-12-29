@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { models, criteria, parseCV, type Resume } from "../lib/career";
 import { plans, type PlanId } from "../lib/plans";
 import { readFile } from "./files";
@@ -18,6 +18,9 @@ export function Landing({
   choose: (n: number) => void;
   model: number;
 }) {
+  const sampleDialog = useRef<HTMLDialogElement>(null);
+  const [sample, setSample] = useState(0);
+  const [zoom, setZoom] = useState(false);
   const [role, setRole] = useState("Assistente administrativo");
   return (
     <>
@@ -84,27 +87,51 @@ export function Landing({
         <p>
           Troque o modelo a qualquer momento. Seus dados continuam no editor.
         </p>
-        <div className="pd-grid">
+        <div className="pd-grid pd-samples">
           {models.map(([name, , desc], i) => (
-            <button
-              key={name}
-              disabled={!paid && i !== 0}
-              aria-pressed={i === model}
-              onClick={() => choose(i)}
-            >
-              <Image unoptimized
-                className="pd-template-thumb"
-                src={`/modelos/cv-${i}.webp`}
-                width={320}
-                height={452}
-                alt=""
-                loading="lazy"
-              />
-              <strong>{name}{!paid && i !== 0 ? " · Pago" : ""}</strong>
-              <small>{desc}</small>
-            </button>
+            <div key={name} className="pd-sample">
+              <button
+                type="button"
+                disabled={!paid && i !== 0}
+                aria-pressed={i === model}
+                onClick={() => choose(i)}
+              >
+                <Image unoptimized
+                  className="pd-template-thumb"
+                  src={`/modelos/cv-${i}.svg`}
+                  width={595}
+                  height={842}
+                  alt=""
+                  loading="lazy"
+                />
+                <strong>{name}{!paid && i !== 0 ? " · Pago" : ""}</strong>
+                <small>{desc}</small>
+              </button>
+              <button type="button" className="pd-read-sample"
+                aria-label={`Ampliar amostra: ${name}`} aria-haspopup="dialog"
+                onClick={() => {
+                  setSample(i);
+                  setZoom(false);
+                  sampleDialog.current?.showModal();
+                }}>
+                Ampliar amostra
+              </button>
+            </div>
           ))}
         </div>
+        <dialog className="pd-sample-view" ref={sampleDialog} aria-labelledby="pd-sample-title">
+          <header>
+            <strong id="pd-sample-title">{models[sample][0]}</strong>
+            <button type="button" aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>
+              {zoom ? "Ajustar" : "Ampliar +"}
+            </button>
+            <button type="button" onClick={()=>sampleDialog.current?.close()}>Fechar</button>
+          </header>
+          <div key={sample} tabIndex={0} role="region" aria-label="Exemplo de currículo" className={zoom ? "pd-reading" : ""}>
+            <Image unoptimized src={`/modelos/cv-${sample}.svg`} width={595} height={842}
+              alt={`Currículo fictício de Ana Martins, modelo ${models[sample][0]}`} />
+          </div>
+        </dialog>
       </section>
     </>
   );
@@ -190,7 +217,7 @@ export function Prices({
 }: {
   start: () => void;
   buy: (p: PlanId) => void;
-  busy: boolean;
+  busy: PlanId | null;
 }) {
   const card = (id: PlanId | "free") => (
     <article key={id}>
@@ -215,8 +242,9 @@ export function Prices({
           : plans[id].description}
       </p>
       <button
-        className={id === "pdf" ? "primary-button" : "secondary-button"}
-        disabled={busy}
+        className={busy === id ? "primary-button" : "secondary-button"}
+        aria-busy={busy === id}
+        disabled={busy !== null}
         onClick={() => (id === "free" ? start() : buy(id))}
       >
         {id === "free" ? "Criar grátis" : "Escolher plano"}
@@ -230,17 +258,15 @@ export function Prices({
       <div className="pd-offers">
         {card("free")}
         {card("pdf")}
+        {card("versions")}
+        {card("kit")}
         {card("vacancy")}
+        {card("journey")}
       </div>
-      <details>
-        <summary>Outras opções de compra</summary>
-        <div className="pd-grid">
-          {card("versions")}
-          {card("kit")}
-          {card("interview")}
-          {card("journey")}
-        </div>
-      </details>
+      <aside className="pd-offers pd-single" aria-label="Entrevista avulsa">
+        <div><h3>Já tem currículo?</h3><p>Treine só a entrevista. Esta opção avulsa não inclui o PDF pago.</p></div>
+        {card("interview")}
+      </aside>
     </section>
   );
 }

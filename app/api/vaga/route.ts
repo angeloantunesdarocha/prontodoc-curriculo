@@ -29,7 +29,8 @@ export async function POST(req: Request) {
       { text },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (error) {
+    if(error instanceof Error && error.message==="board_unavailable")return new Response(null,{status:410});
     return new Response(null, { status: 422 });
   }
 }
