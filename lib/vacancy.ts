@@ -278,7 +278,10 @@ export function compare(job: string, r: Resume) {
   >();
   let section = 0;
   const manual = new Set<string>();
-  for (const part of job.slice(0, 20000).split(/[\n•;]+/)) {
+  const sections=job.slice(0,20000)
+    .replace(/(?:^|[\s.,;])((?:requisitos(?: obrigatórios| mínimos| desejáveis)?|qualificações|responsabilidades|atribuições|atividades|diferenciais|benefícios)\s*:)/gi,"\n$1")
+    .replace(/[.!?]\s+|,\s+(?=[^0-9])/g,"\n");
+  for (const part of sections.split(/[\n•;]+/)) {
     let raw = part.trim().replace(/^[-*]\s*/, "");
     let line = normalize(raw);
     if (

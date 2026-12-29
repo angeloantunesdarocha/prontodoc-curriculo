@@ -1,5 +1,11 @@
 import { radarTopic } from "./vacancy";
-export type Practice = { id: string; questions: string[]; scores: number[] };
+export type Practice = {
+  remaining?: number;
+  legacy?: boolean;
+  id: string;
+  questions: string[];
+  scores: number[];
+};
 export function practiceQuestions(topics: unknown) {
   const defaults = [
     "Fale sobre você e sobre o momento profissional que está vivendo.",

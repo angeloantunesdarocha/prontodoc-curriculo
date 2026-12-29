@@ -221,10 +221,10 @@ export default function InterviewSimulator() {
   const radar=useMemo(()=>practiceQuestions(topics).slice(0,topics.length),[topics]);
   async function practiceStep(data:object):Promise<Practice|null>{
     try {
-      const response=await accountFetch("/api/practice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(13000)});
+      const response=await accountFetch(premium?"/api/paid-practice":"/api/practice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(13000)});
       if(response.ok) return await response.json();
       if(response.status===401) setNotice("Entre gratuitamente na sua conta e volte a esta aba para começar ou continuar.");
-      else if(response.status===410) setNotice("Você já concluiu o simulado gratuito desta conta. Consulte os planos para treinar novamente.");
+      else if(response.status===410) setNotice(premium?"Você concluiu todos os simulados deste plano.":"Você já concluiu o simulado gratuito desta conta. Consulte os planos para treinar novamente.");
       else if(response.status===409) setNotice("Progresso alterado ou conta diferente. Recarregue para continuar com a conta correta.");
       else throw Error();
     }catch{setNotice("Não foi possível confirmar seu progresso agora. Recarregue para retomar sem perder a tentativa.");}
@@ -242,7 +242,7 @@ export default function InterviewSimulator() {
   }, []);
   const questionLimit = premium ? 12 : 3;
   const questions = useMemo(() => {
-    if (practice && !premium) return practice.questions;
+    if (practice) return practice.questions;
     const roleQuestion = role.trim()
       ? `O que faz de você uma boa escolha para trabalhar como ${role.trim()}?`
       : baseQuestions[9];
@@ -276,7 +276,7 @@ export default function InterviewSimulator() {
     ]
       .slice(0, 12)
       .map((q, i) => prompt + (follow[i] || q) + depth);
-  }, [mode, role, level, tone, kind, follow, profile, radar, practice, premium]);
+  }, [mode, role, level, tone, kind, follow, profile, radar, practice]);
   const complete =
     started && (index >= questionLimit || index >= questions.length);
   const average = practice?.scores.length ? Math.round(practice.scores.reduce((a,b)=>a+b,0)/practice.scores.length) : answers.length
@@ -390,12 +390,13 @@ export default function InterviewSimulator() {
   async function startInterview() {
     if (!checked) return setNotice("Verificando seu plano. Tente novamente em instantes.");
     let saved:Practice|null=null;
-    if (!premium) {
-      if (claiming.current || started) return;
+    {
+      if (claiming.current || (started && !premium)) return;
       claiming.current=true;
-      saved=await practiceStep({action:"start",topics});
+      saved=await practiceStep(premium?{action:"start",questions}:{action:"start",topics});
       claiming.current=false;
       if(!saved){document.querySelector(".site-notice")?.scrollIntoView();return;}
+      if(saved.legacy)saved=null;
       setPractice(saved);
     }
     replace({});
@@ -464,7 +465,7 @@ export default function InterviewSimulator() {
     setHint("");
     let nextQ = questions[index + 1];
     const n = index + 1;
-    if (!premium) {
+    if (practice || !premium) {
       if (!practice || claiming.current) return;
       claiming.current=true;
       wait(true);
@@ -474,7 +475,7 @@ export default function InterviewSimulator() {
       if(!updated)return;
       setPractice(updated);
     }
-    if (premium && n >= radar.length && (n === 2 || n === 6))
+    if (!practice && premium && n >= radar.length && (n === 2 || n === 6))
       nextQ = "Conte uma situação de estudo ou trabalho. Que ação foi sua e que resultado você observou?";
     if ((trial && mode !== "primeiro") || (ai && premium)) {
       wait(true);
@@ -515,7 +516,7 @@ export default function InterviewSimulator() {
           "IA · " + coach.feedback,
           "Sugestão para revisar · " + coach.exemplo,
         );
-        if (premium && n % 2 === 0) nextQ = coach.pergunta;
+        if (!practice && premium && n % 2 === 0) nextQ = coach.pergunta;
       } catch (e) {
         result.tips.push(
           (e instanceof Error && e.message.endsWith(")")
@@ -543,7 +544,7 @@ export default function InterviewSimulator() {
     } else {
       try {
         const past = JSON.parse(localStorage.getItem("pd-history") || "[]");
-        const score = practice ? Math.round((practice.scores.reduce((a,b)=>a+b,0)+result.score)/3) : Math.round(all.reduce((sum, a) => sum + a.score, 0) / all.length);
+        const score = practice ? Math.round((practice.scores.reduce((a,b)=>a+b,0)+result.score)/questionLimit) : Math.round(all.reduce((sum, a) => sum + a.score, 0) / all.length);
         localStorage.setItem(
           "pd-history",
           JSON.stringify(
@@ -617,7 +618,7 @@ export default function InterviewSimulator() {
           <span className="eyebrow">🎙️ Entrevista ProntoDoc</span>
           <h1>Treine em voz alta antes de falar com o recrutador</h1>
           <p>
-            A Voz ProntoDoc conduz a entrevista, ouve sua resposta e mostra como
+            O navegador lê as perguntas em voz alta. A avaliação local mostra como
             deixá-la mais clara — adaptada ao cargo e à vaga, sem inventar
             experiências.
           </p>
@@ -627,7 +628,7 @@ export default function InterviewSimulator() {
             <span>✓ Sua resposta de áudio não é enviada</span>
           </div>
         </div>
-        {!started && (
+        {!started && !premium && (
           <button
             className="voice-orb voice-orb-button"
             onClick={startInterview}
@@ -653,9 +654,9 @@ export default function InterviewSimulator() {
             <h2>Comece agora ou adapte o treino à sua vaga</h2>
             <p className="setup-intro">
               Você não precisa preencher nada para experimentar. Toque no botão
-              azul e a Voz ProntoDoc fará imediatamente a primeira pergunta.
+              azul para iniciar ou retomar após entrar na conta.
             </p>
-            {availability.preview && (
+            {availability.preview && availability.available && (
               <div className="pd-stack" style={{ marginBottom: 18 }}>
                 <strong>
                   Teste de IA gratuita ·{" "}
@@ -714,13 +715,14 @@ export default function InterviewSimulator() {
                 </small>
               </div>
             )}
+            {premium && <p>Salvamos as 12 perguntas e as notas para retomar. Não informe dados pessoais no cargo. As respostas e a revisão detalhada ficam nesta aba. Compras anteriores mantêm os direitos originais.</p>}
             {!premium && <p>Entre para começar ou retomar o único treino grátis de três perguntas. Salvamos os temas, notas e progresso na conta. A revisão das respostas fica nesta aba. <a href="/?conta=1#documentos" target="_blank" rel="noopener">Entrar gratuitamente ↗</a>. Volte aqui após entrar.</p>}
             <button
               className="primary-button instant-start-button"
               onClick={startInterview}
             >
               🎤 Começar ou continuar entrevista
-              <small>Um simulado por conta. Continue da última resposta confirmada.</small>
+              <small>{premium?"12 perguntas por simulado. Retome o treino em andamento.":"Um simulado por conta. Continue da última resposta confirmada."}</small>
             </button>
             <details className="customize-interview">
               <summary>Quero personalizar para um cargo ou vaga</summary>
@@ -835,8 +837,7 @@ export default function InterviewSimulator() {
               </div>
             </details>
             <p className="privacy-note">
-              A leitura usa a voz disponível no navegador ou voz sintética com
-              IA quando ativada. Sua resposta falada é transformada em texto
+              {availability.premiumAI?"Voz do navegador ou IA premium mediante consentimento.":"Voz do navegador e avaliação local. Voz e revisão por IA premium indisponíveis."} Sua resposta falada é transformada em texto
               pelo navegador e não é enviada ao serviço que produz a voz do
               entrevistador.
             </p>
@@ -855,7 +856,7 @@ export default function InterviewSimulator() {
             >
               Baixar relatório em PDF
             </button>}
-            {practice && answers.length<3 && <p>A média inclui as três notas. Detalhes disponíveis apenas para respostas desta aba.</p>}
+            {practice && answers.length<questionLimit && <p>A média inclui todas as notas. Detalhes disponíveis apenas para respostas desta aba.</p>}
             <Link href="/#documentos"> Ver evolução</Link>
             <div className="report-score">
               <strong>{average}</strong>
@@ -897,7 +898,7 @@ export default function InterviewSimulator() {
             {!premium && (
               <div className="unlock-card">
                 <span>Você experimentou 3 perguntas</span>
-                <h3>Continue até 12 perguntas e receba o relatório completo</h3>
+                <h3>Inicie um simulado de 12 perguntas e receba o relatório completo</h3>
                 <p>
                   Inclui análise das respostas, hábitos de linguagem, aderência
                   à vaga e plano de estudo.
@@ -913,9 +914,9 @@ export default function InterviewSimulator() {
                 </button>
               </div>
             )}
-            {premium && <button className="secondary-button" onClick={startInterview}>
-              Treinar novamente
-            </button>}
+            {premium && (practice?.remaining===0?<p>Todos os simulados deste plano foram concluídos.</p>:<button className="secondary-button" onClick={()=>{setPractice(null);replace({});setStarted(false);setIndex(0);setAnswers([])}}>
+              {practice?"Preparar próximo simulado · "+practice.remaining+" restante(s)":"Treinar novamente"}
+            </button>)}
           </div>
         ) : (
           <div className="interview-session">
@@ -948,7 +949,7 @@ export default function InterviewSimulator() {
                     : voiceState === "loading"
                       ? "Preparando a Voz ProntoDoc…"
                       : voiceState === "speaking"
-                        ? "Voz ProntoDoc • masculina • gerada por IA"
+                        ? (ai && availability.premiumAI ? "Leitura por IA" : "Voz do navegador")
                         : "Leia a pergunta ou toque em Ouvir."}
                 </p>
                 <h2>{questions[index]}</h2>
@@ -1063,21 +1064,21 @@ export default function InterviewSimulator() {
               id: "interview",
               name: "Entrevista completa",
               price: "R$ 9,90",
-              text: "Até 12 perguntas e relatório detalhado",
+              text: "1 simulado de 12 perguntas com retomada e relatório",
               button: "Liberar entrevista",
             },
             {
               id: "vacancy",
               name: "Carreira Completa",
               price: "R$ 19,90",
-              text: "Currículo, carta, mensagens, entrevista e relatório",
+              text: "Currículo, carta, mensagens, 1 simulado de 12 perguntas e relatório",
               button: "Preparar para a vaga",
             },
             {
               id: "journey",
               name: "Jornada de contratação",
               price: "R$ 29,90",
-              text: "3 entrevistas + currículo + carta + WhatsApp",
+              text: "3 simulados de 12 perguntas com retomada + currículo + carta + WhatsApp",
               button: "Comprar jornada",
             },
           ].map((plan, planIndex) => (
@@ -1159,8 +1160,8 @@ export default function InterviewSimulator() {
       {!started && (
         <button className="mobile-start-bar" onClick={startInterview}>
           <span aria-hidden="true">🎤</span>
-          <strong>Começar entrevista grátis</strong>
-          <small>3 perguntas • 2 min</small>
+          <strong>{premium?"Continuar entrevista":"Começar entrevista grátis"}</strong>
+          <small>{premium?"12 perguntas":"3 perguntas • 2 min"}</small>
         </button>
       )}
     </main>
