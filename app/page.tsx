@@ -1,4 +1,7 @@
 "use client";
+import { resumeAccess } from "../lib/radar-access";
+import { Radar } from "./radar";
+import type { Changes } from "../lib/radar";
 import Link from "next/link";
 import { accountFetch, db } from "./account";
 
@@ -703,14 +706,20 @@ function ExperienceDictation({ append }: { append: (text: string) => void }) {
 
 export default function Home() {
   const [resume, setResume] = useState<Resume>(emptyResume);
-  const [model, pick] = useState(0);
+  const [preferredModel, pick] = useState(0);
   const [lang, language] = useState(0);
   const [active, setActive] = useState<PlanId[]>([]);
   const [purchaseStatus, setPurchaseStatus] = useState<"loading" | "guest" | "ready" | "error">("loading");
-  const clean = active.some((x) => x !== "interview");
+  const clean = resumeAccess(active);
+  const model = clean ? preferredModel : 0;
   const kit = active.some((x) => ["kit", "vacancy", "journey"].includes(x));
   const lastVisual = useRef(0);
   function switchStyle(style: ResumeStyle) {
+    if (style === "vaga" && !validCopy) {
+      document.getElementById("vaga")?.scrollIntoView();
+      return;
+    }
+    if (!clean && style !== "vaga") return;
     if (style === "ats") {
       if (model !== 6) lastVisual.current = model;
       pick(6);
@@ -719,6 +728,7 @@ export default function Home() {
     setResumeStyle(style);
   }
   function choose(n: number) {
+    if (!clean && n !== 0) return;
     if (model !== 6) lastVisual.current = model;
     pick(n);
     language(n === 7 ? 1 : 0);
@@ -729,6 +739,8 @@ export default function Home() {
     setAutoObjective(false);
     setAutoSkills(false);
     resetDraft((v) => v + 1);
+    setJobText("");
+    undoRadar();
     setResume(r);
     removePhoto();
     startNew();
@@ -862,9 +874,9 @@ export default function Home() {
 
   useEffect(() => {
     if (!editing) return;
-    localStorage.setItem("pd-template", [model, lang].join(","));
+    localStorage.setItem("pd-template", [preferredModel, lang].join(","));
     window.localStorage.setItem("prontodoc-resume", JSON.stringify(resume));
-  }, [resume, editing, model, lang]);
+  }, [resume, editing, preferredModel, lang]);
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -981,14 +993,15 @@ export default function Home() {
       }),
     [jobText, resume, model],
   );
-  const displayedResume = useMemo(() => {
-    if (resumeStyle !== "vaga" || !jobText.trim()) return resume;
-    return {
-      ...resume,
-      skills: jobAnalysis.prioritize(resume.skills, "skills"),
-      courses: jobAnalysis.prioritize(resume.courses, "courses"),
-    };
-  }, [resume, resumeStyle, jobText, jobAnalysis]);
+  const [approved, setApproved] = useState<{source: Resume; changes: Changes} | null>(null);
+  const validCopy = approved?.source === resume ? approved.changes : null;
+  const displayedResume = useMemo(() =>
+    resumeStyle === "vaga" && validCopy ? {...resume,...validCopy} : resume,
+    [resume, resumeStyle, validCopy]);
+  function undoRadar() {
+    setApproved(null);
+    if (resumeStyle === "vaga") setResumeStyle(model === 6 ? "ats" : "visual");
+  }
 
   function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -1102,7 +1115,7 @@ export default function Home() {
           model,
           lang,
           !clean,
-          model !== 6 && resumeStyle !== "ats" && photoChoice !== "no"
+          model !== 6 && photoChoice !== "no"
             ? photoUrl
             : "",
           nameLayout.fontSize,
@@ -1119,13 +1132,12 @@ export default function Home() {
     model,
     lang,
     clean,
-    resumeStyle,
     photoChoice,
     photoUrl,
     nameLayout,
   ]);
   async function downloadPdf() {
-    if (!resume.name.trim()) {
+    if (!displayedResume.name.trim()) {
       setNotice("Informe seu nome antes de baixar.");
       return;
     }
@@ -1134,7 +1146,7 @@ export default function Home() {
       const href = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = href;
-      link.download = cvFilename(resume.name, lang);
+      link.download = cvFilename(displayedResume.name, lang);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1157,6 +1169,7 @@ export default function Home() {
       <Landing
         start={() => startNew()}
         go={() => startNew(true)}
+        paid={clean}
         choose={choose}
         model={model}
       />
@@ -1200,12 +1213,13 @@ export default function Home() {
                 Modelo
                 <select value={model} onChange={(e) => choose(+e.target.value)}>
                   {models.map(([n], i) => (
-                    <option key={n} value={i}>
+                    <option key={n} value={i} disabled={!clean && i !== 0}>
                       {n}
                     </option>
                   ))}
                 </select>
               </label>
+              {!clean && <small>Grátis · Profissional com marca em todas as páginas. Outros modelos nos planos de currículo pagos.</small>}
               <a href="#modelos">Comparar os oito modelos</a>
               <small>
                 O idioma altera os títulos e o rodapé. O texto preenchido
@@ -1617,27 +1631,17 @@ export default function Home() {
               )}
 
               <fieldset id="vaga" className="smart-panel vacancy-panel">
-                <legend>✦ Currículo direcionado à vaga</legend>
-                <p>
-                  Cole o anúncio. Não inventamos qualificações: mostramos
-                  correspondências e pontos que você deve confirmar.
-                </p>
-                <textarea
-                  value={jobText}
-                  maxLength={20000}
-                  onChange={(event) => {
-                    setJobText(event.target.value);
-                    if (resumeStyle === "vaga")
-                      switchStyle(model === 6 ? "ats" : "visual");
-                  }}
-                  placeholder="Cole aqui a descrição completa da vaga…"
-                />
+                <legend>Radar Inteligente de Vagas</legend>
+                <Radar languages={modelExtras[model].includes("languages")} key={draftVersion} job={jobText} resume={resume} analysis={jobAnalysis}
+                  change={text=>{setJobText(text);undoRadar()}}
+                  approve={changes=>{setApproved({source:resume,changes});setResumeStyle("vaga")}}
+                  applied={!!validCopy} undo={undoRadar}/>
                 {jobText.trim() && (
                   <div className="match-result">
                     {jobAnalysis.total ? (
                       <>
                         <strong>
-                          {jobAnalysis.score}% de cobertura confirmada
+                          {jobAnalysis.score}% de cobertura de termos
                         </strong>
                         <div className="score-track">
                           <span style={{ width: jobAnalysis.score + "%" }} />
@@ -1783,30 +1787,6 @@ export default function Home() {
                         ))}
                       </details>
                     )}
-                    {resumeStyle === "vaga" && (
-                      <details>
-                        <summary>Comparar com o original</summary>
-                        {(["courses", "skills"] as const).map((k) => (
-                          <div key={k}>
-                            <b>{k === "courses" ? "Cursos" : "Habilidades"}</b>
-                            <p style={{ whiteSpace: "pre-line" }}>
-                              Original · {resume[k]}
-                            </p>
-                            <p style={{ whiteSpace: "pre-line" }}>
-                              Para a vaga · {displayedResume[k]}
-                            </p>
-                          </div>
-                        ))}
-                      </details>
-                    )}
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      disabled={!jobAnalysis.matched.length}
-                      onClick={() => switchStyle("vaga")}
-                    >
-                      Priorizar cursos e habilidades correspondentes
-                    </button>
                   </div>
                 )}
               </fieldset>
@@ -1816,6 +1796,7 @@ export default function Home() {
                 role="group"
                 aria-label="Versão do currículo"
               >
+                {clean && <>
                 <button
                   type="button"
                   className={
@@ -1838,6 +1819,8 @@ export default function Home() {
                 >
                   Versão visual
                 </button>
+                </>}
+                {!clean && validCopy && <button type="button" className="secondary-button" onClick={()=>setResumeStyle("visual")}>Original</button>}
                 {jobText.trim() && (
                   <button
                     type="button"
@@ -1848,7 +1831,7 @@ export default function Home() {
                     }
                     onClick={() => switchStyle("vaga")}
                   >
-                    Para esta vaga
+                    {validCopy ? "Para esta vaga" : "Revisar no Radar"}
                   </button>
                 )}
               </div>
@@ -1859,6 +1842,7 @@ export default function Home() {
                   onClick={() => {
                     if (!confirm("Limpar o rascunho atual?")) return;
                     removePhoto();
+                    undoRadar();
                     setJobText("");
                     resetDraft((v) => v + 1);
                     setResume(emptyResume);
@@ -1887,17 +1871,17 @@ export default function Home() {
               style={{ "--ink": models[model][1] } as CSSProperties}
             >
               <span className="preview-label">
-                {resumeStyle === "ats"
+                {model === 6 && resumeStyle === "ats"
                   ? "ATS • sem foto"
-                  : resumeStyle === "vaga"
+                  : resumeStyle === "vaga" && validCopy
                     ? "Adaptado à vaga"
                     : "Visual profissional"}
               </span>
-              {resumeStyle === "vaga" && (
+              {resumeStyle === "vaga" && validCopy && (
                 <p>
                   Prévia da adaptação ·{" "}
                   <button
-                    onClick={() => switchStyle(model === 6 ? "ats" : "visual")}
+                    onClick={undoRadar}
                   >
                     Desfazer
                   </button>

@@ -394,3 +394,9 @@ export function compare(job: string, r: Resume) {
     missing: items.filter((i) => !i.proof && !i.related).map((i) => i.label),
   };
 }
+
+// Only catalog labels can become interview questions, never free-form advert text.
+export function radarTopic(value:unknown){
+  return typeof value==="string" && value.length<=90 &&
+    rules(normalize(value)).some(([label])=>label===value);
+}

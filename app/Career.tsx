@@ -6,6 +6,7 @@ import { plans, type PlanId } from "../lib/plans";
 import { readFile } from "./files";
 
 export function Landing({
+  paid,
   start,
   go,
   choose,
@@ -13,6 +14,7 @@ export function Landing({
 }: {
   start: () => void;
   go: () => void;
+  paid: boolean;
   choose: (n: number) => void;
   model: number;
 }) {
@@ -86,6 +88,7 @@ export function Landing({
           {models.map(([name, , desc], i) => (
             <button
               key={name}
+              disabled={!paid && i !== 0}
               aria-pressed={i === model}
               onClick={() => choose(i)}
             >
@@ -97,7 +100,7 @@ export function Landing({
                 alt=""
                 loading="lazy"
               />
-              <strong>{name}</strong>
+              <strong>{name}{!paid && i !== 0 ? " · Pago" : ""}</strong>
               <small>{desc}</small>
             </button>
           ))}
@@ -208,7 +211,7 @@ export function Prices({
       </b>
       <p>
         {id === "free"
-          ? "PDF com marca-d’água e três perguntas de entrevista."
+          ? "Radar, PDF Profissional com marca-d’água e um simulado de três perguntas."
           : plans[id].description}
       </p>
       <button
