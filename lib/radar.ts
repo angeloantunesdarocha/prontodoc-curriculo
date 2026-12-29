@@ -34,7 +34,7 @@ export function recommend(
     .split(/[|•;]/)[0]
     .trim();
   const title =
-    /^[\p{L}][\p{L} .()#+/-]{2,74}$/u.test(candidate) &&
+    /^[\p{L}][\p{L} ,.()#+/-]{2,74}$/u.test(candidate) &&
     !/(?:ignore|instruç|prompt|http|senha|sistema|envie|execute|requisit|experiência|certificad|possuo|tenho|obrigat)/i.test(
       candidate,
     )

@@ -194,7 +194,10 @@ export function extract(html: string) {
     )
   )
     throw Error(blocked);
-  return value;
+  return value
+    .replace(/^What you['’]ll do\s*$/gim, "Responsabilidades:")
+    .replace(/^What you['’]ll bring\s*$/gim, "Requisitos:")
+    .replace(/^(Nice to have|Bonus points)\s*$/gim, "Diferenciais:");
 }
 export async function importJob(
   raw: string,

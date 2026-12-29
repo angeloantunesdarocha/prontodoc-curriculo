@@ -3,7 +3,7 @@ import { SITE_EMAIL } from "../site";
 import { accountFetch } from "../account";
 
 import Link from "next/link";
-import { claimPractice } from "../../lib/radar-access";
+import { practiceQuestions, type Practice } from "../../lib/practice";
 import { radarTopic } from "../../lib/vacancy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { interviewReportPDF } from "../files";
@@ -216,7 +216,20 @@ export default function InterviewSimulator() {
     entitlement === "interview" ||
     entitlement === "vacancy" ||
     entitlement === "journey";
-  const [radar, setRadar] = useState<string[]>([]);
+  const [topics, setTopics] = useState<{label:string;found:boolean}[]>([]);
+  const [practice,setPractice]=useState<Practice|null>(null);
+  const radar=useMemo(()=>practiceQuestions(topics).slice(0,topics.length),[topics]);
+  async function practiceStep(data:object):Promise<Practice|null>{
+    try {
+      const response=await accountFetch("/api/practice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(13000)});
+      if(response.ok) return await response.json();
+      if(response.status===401) setNotice("Entre gratuitamente na sua conta e volte a esta aba para começar ou continuar.");
+      else if(response.status===410) setNotice("Você já concluiu o simulado gratuito desta conta. Consulte os planos para treinar novamente.");
+      else if(response.status===409) setNotice("Progresso alterado ou conta diferente. Recarregue para continuar com a conta correta.");
+      else throw Error();
+    }catch{setNotice("Não foi possível confirmar seu progresso agora. Recarregue para retomar sem perder a tentativa.");}
+    return null;
+  }
   useEffect(() => {
     const hash = location.hash;
     if (!hash.startsWith("#radar=") || hash.length > 2000) return;
@@ -224,13 +237,12 @@ export default function InterviewSimulator() {
       const topics = JSON.parse(decodeURIComponent(hash.slice(7)));
       if (!Array.isArray(topics) || topics.length > 3) return;
       const safe = topics.filter(t => radarTopic(t?.label) && typeof t.found === "boolean");
-      queueMicrotask(() => setRadar(safe.map(t => t.found
-        ? "Qual situação real demonstra " + t.label + " no seu currículo? O que você fez e qual foi o resultado?"
-        : "Como você se prepararia para uma tarefa que exige " + t.label + "?")));
+      queueMicrotask(() => setTopics(safe));
     } catch { /* Invalid fragment: retain standard interview. */ }
   }, []);
   const questionLimit = premium ? 12 : 3;
   const questions = useMemo(() => {
+    if (practice && !premium) return practice.questions;
     const roleQuestion = role.trim()
       ? `O que faz de você uma boa escolha para trabalhar como ${role.trim()}?`
       : baseQuestions[9];
@@ -264,10 +276,10 @@ export default function InterviewSimulator() {
     ]
       .slice(0, 12)
       .map((q, i) => prompt + (follow[i] || q) + depth);
-  }, [mode, role, level, tone, kind, follow, profile, radar]);
+  }, [mode, role, level, tone, kind, follow, profile, radar, practice, premium]);
   const complete =
     started && (index >= questionLimit || index >= questions.length);
-  const average = answers.length
+  const average = practice?.scores.length ? Math.round(practice.scores.reduce((a,b)=>a+b,0)/practice.scores.length) : answers.length
     ? Math.round(
         answers.reduce((sum, item) => sum + item.score, 0) / answers.length,
       )
@@ -377,30 +389,25 @@ export default function InterviewSimulator() {
 
   async function startInterview() {
     if (!checked) return setNotice("Verificando seu plano. Tente novamente em instantes.");
+    let saved:Practice|null=null;
     if (!premium) {
-      if(claiming.current || started) return;
+      if (claiming.current || started) return;
       claiming.current=true;
-      try {
-        if (!(await claimPractice())) {
-          setNotice("Você já iniciou o simulado gratuito neste navegador. Para treinar novamente, consulte os planos.");
-          document.querySelector("#simulador")?.scrollIntoView();
-          return;
-        }
-      } catch {
-        setNotice("Não foi possível verificar o simulado. Permita armazenamento local e tente novamente.");
-        return;
-      } finally { claiming.current=false; }
+      saved=await practiceStep({action:"start",topics});
+      claiming.current=false;
+      if(!saved){document.querySelector(".site-notice")?.scrollIntoView();return;}
+      setPractice(saved);
     }
     replace({});
     setAnswers([]); setHint("");
-    setIndex(0);
+    setIndex(saved?.scores.length??0);
     setStarted(true);
     setAnswer("");
     setNotice("");
     document
       .querySelector("#simulador")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    void speak(questions[0]);
+    void speak(saved?saved.questions[saved.scores.length]:questions[0]);
   }
 
   function startVoice() {
@@ -457,7 +464,17 @@ export default function InterviewSimulator() {
     setHint("");
     let nextQ = questions[index + 1];
     const n = index + 1;
-    if (n >= radar.length && (n === 2 || n === 6))
+    if (!premium) {
+      if (!practice || claiming.current) return;
+      claiming.current=true;
+      wait(true);
+      const updated=await practiceStep({action:"answer",id:practice.id,index,score:result.score});
+      claiming.current=false;
+      wait(false);
+      if(!updated)return;
+      setPractice(updated);
+    }
+    if (premium && n >= radar.length && (n === 2 || n === 6))
       nextQ = "Conte uma situação de estudo ou trabalho. Que ação foi sua e que resultado você observou?";
     if ((trial && mode !== "primeiro") || (ai && premium)) {
       wait(true);
@@ -498,7 +515,7 @@ export default function InterviewSimulator() {
           "IA · " + coach.feedback,
           "Sugestão para revisar · " + coach.exemplo,
         );
-        if (n % 2 === 0) nextQ = coach.pergunta;
+        if (premium && n % 2 === 0) nextQ = coach.pergunta;
       } catch (e) {
         result.tips.push(
           (e instanceof Error && e.message.endsWith(")")
@@ -526,9 +543,7 @@ export default function InterviewSimulator() {
     } else {
       try {
         const past = JSON.parse(localStorage.getItem("pd-history") || "[]");
-        const score = Math.round(
-          all.reduce((sum, a) => sum + a.score, 0) / all.length,
-        );
+        const score = practice ? Math.round((practice.scores.reduce((a,b)=>a+b,0)+result.score)/3) : Math.round(all.reduce((sum, a) => sum + a.score, 0) / all.length);
         localStorage.setItem(
           "pd-history",
           JSON.stringify(
@@ -622,7 +637,7 @@ export default function InterviewSimulator() {
               🎤
             </span>
             <strong>Começar teste grátis</strong>
-            <small>Um único treino de 3 perguntas. Conclua sem recarregar.</small>
+            <small>Um treino de 3 perguntas por conta. Você pode retomar.</small>
             <i aria-hidden="true" />
             <i aria-hidden="true" />
             <i aria-hidden="true" />
@@ -634,7 +649,7 @@ export default function InterviewSimulator() {
         {!started ? (
           <div className="interview-setup">
             <span className="kicker">Personalização opcional</span>
-            {radar.length > 0 && <p>Treino do Radar · {radar.length} perguntas adaptadas. <button type="button" onClick={()=>setRadar([])}>Usar treino padrão</button></p>}
+            {radar.length > 0 && <p>Treino do Radar · {radar.length} perguntas adaptadas. <button type="button" onClick={()=>setTopics([])}>Usar treino padrão</button></p>}
             <h2>Comece agora ou adapte o treino à sua vaga</h2>
             <p className="setup-intro">
               Você não precisa preencher nada para experimentar. Toque no botão
@@ -699,12 +714,13 @@ export default function InterviewSimulator() {
                 </small>
               </div>
             )}
+            {!premium && <p>Entre para começar ou retomar o único treino grátis de três perguntas. Salvamos os temas, notas e progresso na conta. A revisão das respostas fica nesta aba. <a href="/?conta=1#documentos" target="_blank" rel="noopener">Entrar gratuitamente ↗</a>. Volte aqui após entrar.</p>}
             <button
               className="primary-button instant-start-button"
               onClick={startInterview}
             >
-              🎤 Começar entrevista agora
-              <small>Um simulado gratuito por navegador. O início consome a tentativa.</small>
+              🎤 Começar ou continuar entrevista
+              <small>Um simulado por conta. Continue da última resposta confirmada.</small>
             </button>
             <details className="customize-interview">
               <summary>Quero personalizar para um cargo ou vaga</summary>
@@ -833,12 +849,13 @@ export default function InterviewSimulator() {
                 ? "Relatório completo da entrevista"
                 : "Primeiro treino concluído"}
             </h2>
-            <button
+            {premium && <button
               className="secondary-button"
               onClick={() => interviewReportPDF(average, role || kind, answers, vacancy)}
             >
               Baixar relatório em PDF
-            </button>
+            </button>}
+            {practice && answers.length<3 && <p>A média inclui as três notas. Detalhes disponíveis apenas para respostas desta aba.</p>}
             <Link href="/#documentos"> Ver evolução</Link>
             <div className="report-score">
               <strong>{average}</strong>
