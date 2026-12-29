@@ -730,7 +730,7 @@ export default function Home() {
     setAutoSkills(false);
     resetDraft((v) => v + 1);
     setResume(r);
-    setPhotoUrl("");
+    removePhoto();
     startNew();
   }
   const [editing, setEditing] = useState(false);
@@ -742,6 +742,23 @@ export default function Home() {
   const [photoChoice, setPhotoChoice] = useState<PhotoChoice>("no");
   const [photoUrl, setPhotoUrl] = useState("");
   const [photoFeedback, setPhotoFeedback] = useState("");
+  const gallery = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const pendingPhoto = useRef<(() => void) | null>(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
+
+  useEffect(() => () => pendingPhoto.current?.(), []);
+
+  function cancelPhotoLoad() {
+    pendingPhoto.current?.();
+    setProcessingPhoto(false);
+    setPhotoFeedback("");
+  }
+
+  function removePhoto() {
+    cancelPhotoLoad();
+    setPhotoUrl("");
+  }
   const [jobText, setJobText] = useState("");
   const [draftVersion, resetDraft] = useState(0);
   const [autoObjective, setAutoObjective] = useState(false);
@@ -974,27 +991,63 @@ export default function Home() {
   }, [resume, resumeStyle, jobText, jobAnalysis]);
 
   function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
-      setPhotoFeedback("Escolha uma imagem JPG, PNG ou WEBP de até 8 MB.");
+    cancelPhotoLoad();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+        !file.size || file.size > 8 * 1024 * 1024) {
+      setPhotoFeedback("Escolha uma foto JPG, PNG ou WebP de até 8 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const value = String(reader.result || "");
-      const image = new Image();
-      image.onload = () => {
-        setPhotoUrl(value);
-        setPhotoFeedback(
-          image.width >= 400 && image.height >= 400
-            ? "Foto pronta. Confira se o rosto está centralizado, com fundo neutro e boa iluminação."
-            : "A foto pode perder qualidade. Prefira uma imagem com pelo menos 400 × 400 pixels.",
-        );
-      };
-      image.src = value;
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    function release() {
+      image.onload = image.onerror = null;
+      image.removeAttribute("src");
+      URL.revokeObjectURL(url);
+      pendingPhoto.current = null;
+    }
+    pendingPhoto.current = release;
+    setProcessingPhoto(true);
+    setPhotoFeedback("Preparando foto…");
+    image.decoding = "async";
+    image.onerror = () => {
+      release();
+      setProcessingPhoto(false);
+      setPhotoFeedback("Não foi possível ler a foto. Escolha outra imagem.");
     };
-    reader.readAsDataURL(file);
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      try {
+        const w = image.naturalWidth, h = image.naturalHeight;
+        if (!w || !h || Math.max(w, h) > 8192 || w * h > 24000000) {
+          setPhotoFeedback("Resolução muito alta. Escolha uma foto de até 24 MP e 8192 pixels por lado.");
+          return;
+        }
+        // Mesma proporção da área de foto no PDF, sem recortar o rosto.
+        canvas.width = 460;
+        canvas.height = 580;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw Error();
+        const scale = Math.min(canvas.width / w, canvas.height / h);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(image, (canvas.width - w * scale) / 2, (canvas.height - h * scale) / 2, w * scale, h * scale);
+        const jpeg = canvas.toDataURL("image/jpeg", 0.86);
+        if (!jpeg.startsWith("data:image/jpeg;base64,")) throw Error();
+        setPhotoUrl(jpeg);
+        setPhotoFeedback(Math.min(w, h) < 400 ? "Foto adicionada. A resolução é baixa." : "Foto adicionada ao currículo.");
+      } catch {
+        setPhotoFeedback("Não foi possível preparar a foto. Tente uma imagem menor.");
+      } finally {
+        canvas.width = canvas.height = 0;
+        release();
+        setProcessingPhoto(false);
+      }
+    };
+    image.src = url;
   }
 
   const coverLetter = useMemo(
@@ -1513,7 +1566,7 @@ export default function Home() {
                         type="radio"
                         name="photo"
                         checked={photoChoice === "no"}
-                        onChange={() => setPhotoChoice("no")}
+                        onChange={() => { cancelPhotoLoad(); setPhotoChoice("no"); }}
                       />{" "}
                       Sem foto <small>Recomendado para ATS</small>
                     </label>
@@ -1538,18 +1591,21 @@ export default function Home() {
                   </div>
                   {photoChoice !== "no" && (
                     <>
-                      <label className="upload-button">
-                        Tirar foto ou escolher da galeria
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="user"
-                          onChange={handlePhoto}
-                        />
-                      </label>
-                      {photoFeedback && (
-                        <p className="field-feedback">{photoFeedback}</p>
+                      <input ref={gallery} hidden type="file" accept="image/*" onChange={handlePhoto} />
+                      <input ref={camera} hidden type="file" accept="image/*" capture="user" onChange={handlePhoto} />
+                      <button type="button" className="secondary-button" disabled={processingPhoto}
+                        onClick={() => gallery.current?.click()}>Escolher foto da galeria</button>
+                      <button type="button" className="secondary-button" disabled={processingPhoto}
+                        onClick={() => camera.current?.click()}>Tirar foto</button>
+                      <p>No computador, o navegador pode abrir o seletor de arquivos. Para trocar a foto, escolha outra.</p>
+                      {photoUrl && (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={photoUrl} width={92} height={116} alt="Foto selecionada para o currículo" />
+                          <button type="button" className="secondary-button" onClick={removePhoto}>Remover foto</button>
+                        </>
                       )}
+                      <p role="status" className="field-feedback">{photoFeedback}</p>
                       <ul className="photo-guide">
                         <li>Rosto e ombros centralizados</li>
                         <li>Fundo claro e neutro</li>
@@ -1802,7 +1858,7 @@ export default function Home() {
                   className="secondary-button"
                   onClick={() => {
                     if (!confirm("Limpar o rascunho atual?")) return;
-                    setPhotoUrl("");
+                    removePhoto();
                     setJobText("");
                     resetDraft((v) => v + 1);
                     setResume(emptyResume);
