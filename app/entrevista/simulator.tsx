@@ -1144,10 +1144,10 @@ export default function InterviewSimulator() {
           <h2>O que o simulador faz — e o que não faz</h2>
         </div>
         <details>
-          <summary>A Voz ProntoDoc é uma pessoa real?</summary>
+          <summary>Como posso ouvir as perguntas?</summary>
           <p>
-            Não. É uma voz masculina sintética, gerada por inteligência
-            artificial e identificada dessa forma durante a entrevista.
+            A entrevista usa a voz disponível no seu navegador. Você também pode
+            ler as perguntas e digitar suas respostas.
           </p>
         </details>
         <details>
@@ -1161,9 +1161,8 @@ export default function InterviewSimulator() {
         <details>
           <summary>Meu áudio é armazenado?</summary>
           <p>
-            Não pelo ProntoDoc. O navegador transforma sua fala em texto e a
-            análise é local, salvo se você optar pela revisão com IA. Somente o
-            texto da pergunta é enviado ao serviço de voz do entrevistador.
+            O ProntoDoc não grava um arquivo de áudio próprio nesta versão.
+            O navegador pode transformar a fala em texto.
           </p>
         </details>
         <details>
