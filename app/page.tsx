@@ -750,6 +750,13 @@ export default function Home() {
   const [entitlement, setEntitlement] = useState<PlanId | null>(null);
   const [resumeStyle, setResumeStyle] = useState<ResumeStyle>("visual");
   const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
+  useEffect(() => {
+    const resetOnReturn = (event: PageTransitionEvent) => {
+      if (event.persisted) setCheckoutLoading(null);
+    };
+    window.addEventListener("pageshow", resetOnReturn);
+    return () => window.removeEventListener("pageshow", resetOnReturn);
+  }, []);
   const [notice, setNotice] = useState("");
   const [photoChoice, setPhotoChoice] = useState<PhotoChoice>("no");
   const [photoUrl, setPhotoUrl] = useState("");
@@ -2055,7 +2062,7 @@ export default function Home() {
       <Prices
         buy={startCheckout}
         start={() => startNew()}
-        busy={!!checkoutLoading}
+        busy={checkoutLoading}
       />
       <section className="faq section" id="duvidas">
         <div className="section-heading">

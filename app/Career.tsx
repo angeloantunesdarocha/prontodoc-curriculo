@@ -190,7 +190,7 @@ export function Prices({
 }: {
   start: () => void;
   buy: (p: PlanId) => void;
-  busy: boolean;
+  busy: PlanId | null;
 }) {
   const card = (id: PlanId | "free") => (
     <article key={id}>
@@ -215,8 +215,9 @@ export function Prices({
           : plans[id].description}
       </p>
       <button
-        className={id === "pdf" ? "primary-button" : "secondary-button"}
-        disabled={busy}
+        className={busy === id ? "primary-button" : "secondary-button"}
+        aria-busy={busy === id}
+        disabled={busy !== null}
         onClick={() => (id === "free" ? start() : buy(id))}
       >
         {id === "free" ? "Criar grátis" : "Escolher plano"}
