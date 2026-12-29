@@ -182,6 +182,11 @@ export default function InterviewSimulator() {
   const [busy, wait] = useState(false);
   const [follow, replace] = useState<Record<number, string>>({});
   const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => { if (e.persisted) setCheckoutLoading(null); };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
   const recognitionRef = useRef<Recognition | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCacheRef = useRef<Map<string, string>>(new Map());
@@ -240,7 +245,7 @@ export default function InterviewSimulator() {
       queueMicrotask(() => setTopics(safe));
     } catch { /* Invalid fragment: retain standard interview. */ }
   }, []);
-  const questionLimit = premium ? 12 : 3;
+  const questionLimit = premium ? (practice?.questions.length ?? 20) : 3;
   const questions = useMemo(() => {
     if (practice) return practice.questions;
     const roleQuestion = role.trim()
@@ -272,9 +277,21 @@ export default function InterviewSimulator() {
         : baseQuestions[1],
       roleQuestion,
       ...modeQuestions[mode],
-      ...baseQuestions.slice(3),
+      ...baseQuestions.slice(3, 8),
+      "Como você reage quando recebe um feedback com o qual não concorda?",
+      "Descreva uma ocasião em que reconheceu um erro e corrigiu o impacto.",
+      "Como aprenderia uma ferramenta desconhecida na primeira semana?",
+      "Que indicador usaria para saber se está fazendo um bom trabalho?",
+      "Se faltassem instruções para uma tarefa urgente, como você começaria?",
+      "Como protegeria informações confidenciais durante a rotina?",
+      "Dê um exemplo de como explicaria um assunto complexo a quem está começando.",
+      "Que melhoria proporia para um processo que costuma gerar retrabalho?",
+      "Como faria a passagem de uma tarefa em andamento para outra pessoa?",
+      ...baseQuestions.slice(10),
     ]
-      .slice(0, 12)
+      .filter((q, i, all) => all.indexOf(q) === i)
+      .slice(0, 19)
+      .concat(baseQuestions[11])
       .map((q, i) => prompt + (follow[i] || q) + depth);
   }, [mode, role, level, tone, kind, follow, profile, radar, practice]);
   const complete =
@@ -715,14 +732,14 @@ export default function InterviewSimulator() {
                 </small>
               </div>
             )}
-            {premium && <p>Salvamos as 12 perguntas e as notas para retomar. Não informe dados pessoais no cargo. As respostas e a revisão detalhada ficam nesta aba. Compras anteriores mantêm os direitos originais.</p>}
+            {premium && <p>Salvamos as 20 perguntas e as notas para retomar. Não informe dados pessoais no cargo. As respostas e a revisão detalhada ficam nesta aba. Compras anteriores mantêm os direitos originais.</p>}
             {!premium && <p>Entre para começar ou retomar o único treino grátis de três perguntas. Salvamos os temas, notas e progresso na conta. A revisão das respostas fica nesta aba. <a href="/?conta=1#documentos" target="_blank" rel="noopener">Entrar gratuitamente ↗</a>. Volte aqui após entrar.</p>}
             <button
               className="primary-button instant-start-button"
               onClick={startInterview}
             >
               🎤 Começar ou continuar entrevista
-              <small>{premium?"12 perguntas por simulado. Retome o treino em andamento.":"Um simulado por conta. Continue da última resposta confirmada."}</small>
+              <small>{premium?"20 perguntas por simulado. Retome o treino em andamento.":"Um simulado por conta. Continue da última resposta confirmada."}</small>
             </button>
             <details className="customize-interview">
               <summary>Quero personalizar para um cargo ou vaga</summary>
@@ -898,7 +915,7 @@ export default function InterviewSimulator() {
             {!premium && (
               <div className="unlock-card">
                 <span>Você experimentou 3 perguntas</span>
-                <h3>Inicie um simulado de 12 perguntas e receba o relatório completo</h3>
+                <h3>Inicie um simulado de 20 perguntas e receba o relatório completo</h3>
                 <p>
                   Inclui análise das respostas, hábitos de linguagem, aderência
                   à vaga e plano de estudo.
@@ -1064,36 +1081,36 @@ export default function InterviewSimulator() {
               id: "interview",
               name: "Entrevista completa",
               price: "R$ 9,90",
-              text: "1 simulado de 12 perguntas com retomada e relatório",
+              text: "1 simulado de 20 perguntas com retomada e relatório",
               button: "Liberar entrevista",
             },
             {
               id: "vacancy",
               name: "Carreira Completa",
               price: "R$ 19,90",
-              text: "Currículo, carta, mensagens, 1 simulado de 12 perguntas e relatório",
+              text: "Kit Candidatura + 1 simulado de 20 perguntas e relatório",
               button: "Preparar para a vaga",
             },
             {
               id: "journey",
               name: "Jornada de contratação",
               price: "R$ 29,90",
-              text: "3 simulados de 12 perguntas com retomada + currículo + carta + WhatsApp",
+              text: "Kit Candidatura + 3 simulados de 20 perguntas com retomada e evolução local",
               button: "Comprar jornada",
             },
           ].map((plan, planIndex) => (
             <article
-              className={`price-card ${planIndex === 2 ? "featured" : ""}`}
+              className={`price-card ${planIndex === 3 ? "featured" : ""}`}
               key={plan.name}
             >
-              {planIndex === 2 && (
+              {planIndex === 3 && (
                 <span className="popular">Mais completo</span>
               )}
               <h3>{plan.name}</h3>
               <strong>{plan.price}</strong>
               <p>{plan.text}</p>
               <button
-                className={plan.id ? "primary-button" : "secondary-button"}
+                className={checkoutLoading === plan.id ? "primary-button" : "secondary-button"}
                 onClick={() =>
                   plan.id ? checkout(plan.id as PlanId) : startInterview()
                 }
@@ -1161,7 +1178,7 @@ export default function InterviewSimulator() {
         <button className="mobile-start-bar" onClick={startInterview}>
           <span aria-hidden="true">🎤</span>
           <strong>{premium?"Continuar entrevista":"Começar entrevista grátis"}</strong>
-          <small>{premium?"12 perguntas":"3 perguntas • 2 min"}</small>
+          <small>{premium?"20 perguntas":"3 perguntas • 2 min"}</small>
         </button>
       )}
     </main>

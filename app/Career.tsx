@@ -231,17 +231,15 @@ export function Prices({
       <div className="pd-offers">
         {card("free")}
         {card("pdf")}
+        {card("versions")}
+        {card("kit")}
         {card("vacancy")}
+        {card("journey")}
       </div>
-      <details>
-        <summary>Outras opções de compra</summary>
-        <div className="pd-grid">
-          {card("versions")}
-          {card("kit")}
-          {card("interview")}
-          {card("journey")}
-        </div>
-      </details>
+      <aside className="pd-offers pd-single" aria-label="Entrevista avulsa">
+        <div><h3>Já tem currículo?</h3><p>Treine só a entrevista. Esta opção avulsa não inclui o PDF pago.</p></div>
+        {card("interview")}
+      </aside>
     </section>
   );
 }

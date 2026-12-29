@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     if (
       start
         ? !Array.isArray(d.questions) ||
-          d.questions.length !== 12 ||
+          d.questions.length !== 20 ||
           d.questions.some(
             (q: unknown) =>
               typeof q !== "string" || !q.trim() || q.length > 900,
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
           !/^[-a-f0-9]{36}$/.test(d.id) ||
           !Number.isInteger(d.index) ||
           d.index < 0 ||
-          d.index > 11 ||
+          d.index > 19 ||
           !Number.isInteger(d.score) ||
           d.score < 0 ||
           d.score > 100

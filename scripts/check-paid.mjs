@@ -32,12 +32,20 @@ try {
     (
       await db.query("select pd_paid_step($1,'preview',$2,$3,$4,80) s", [
         uid,
-        id ? null : JSON.stringify(Array(12).fill("Questão")),
+        id ? null : JSON.stringify(Array(20).fill("Questão")),
         id,
         n,
       ])
     ).rows[0].s;
   assert.equal((await step(prior)).legacy, true);
+  const ongoing = await fixture("interview");
+  await db.query("insert into pd_paid_practice(ref,slot,questions,scores) values($1,1,$2,ARRAY[70])", [ongoing,JSON.stringify(Array(12).fill("Anterior"))]);
+  const saved = await step(ongoing);
+  assert.equal(saved.questions.length,12);
+  assert.equal(saved.scores.length,1);
+  for(let i=1;i<12;i++) assert.equal((await step(ongoing,saved.id,i)).scores.length,i+1);
+  assert.equal(await step(ongoing,saved.id,12),null);
+  assert.equal((await step(ongoing)).exhausted,true);
   for (const [plan, count] of Object.entries({
     pdf: 0,
     versions: 0,
@@ -52,13 +60,15 @@ try {
       continue;
     }
     for (let i = 0; i < count; i++) {
-      const starts = await Promise.all([step(owner), step(owner)]);
+      const starts = await Promise.all(Array.from({length:6},()=>step(owner)));
       const { id, remaining } = starts[0];
-      assert.equal(starts[1].id, id);
+      assert.ok(starts.every(s=>s.id===id));
+      assert.equal(await step(ongoing,id,0),null);
       assert.equal(remaining, count - i - 1);
-      for (let n = 0; n < 12; n++) {
-        assert.equal((await step(owner, id, n)).scores.length, n + 1);
-        assert.equal(await step(owner, id, n), null);
+      for (let n = 0; n < 20; n++) {
+        const attempts=await Promise.all([step(owner,id,n),step(owner,id,n)]);
+        assert.equal(attempts.filter(Boolean).length,1);
+        assert.equal(attempts.find(Boolean).scores.length,n+1);
         if (n === 5) assert.equal((await step(owner)).scores.length, 6);
       }
     }

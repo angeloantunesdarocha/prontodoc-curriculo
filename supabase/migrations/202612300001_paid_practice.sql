@@ -7,8 +7,8 @@ create table public.pd_paid_practice(
  id uuid primary key default gen_random_uuid(),
  ref text not null references public.pd_account_orders(reference),
  slot int not null check(slot between 1 and 3),
- questions jsonb not null check(jsonb_array_length(questions)=12),
- scores int[] not null default '{}' check(cardinality(scores)<=12),
+ questions jsonb not null check(jsonb_array_length(questions) in (12,20)),
+ scores int[] not null default '{}' check(cardinality(scores)<=jsonb_array_length(questions)),
  unique(ref,slot)
 );
 alter table public.pd_paid_practice enable row level security;
@@ -28,18 +28,19 @@ begin
    return jsonb_build_object('legacy',true);
  end if;
  if initial is not null then
-   select * into item from public.pd_paid_practice where ref=any(refs) and cardinality(scores)<12 limit 1;
+   select * into item from public.pd_paid_practice where ref=any(refs) and cardinality(scores)<jsonb_array_length(questions) limit 1;
    if not found then
      select o.reference,s into chosen,n from public.pd_account_orders o
       cross join lateral generate_series(1,case when o.plan='journey' then 3 else 1 end) s
       where o.reference=any(refs) and not exists(select from public.pd_paid_practice p where p.ref=o.reference and p.slot=s)
       order by o.created_at,o.reference,s limit 1;
      if not found then return jsonb_build_object('exhausted',true); end if;
+     if jsonb_array_length(initial) is distinct from 20 then return null; end if;
      insert into public.pd_paid_practice(ref,slot,questions) values(chosen,n,initial) returning * into item;
    end if;
  else
    update public.pd_paid_practice set scores=array_append(scores,grade)
-   where ref=any(refs) and id=sid and cardinality(scores)=pos and pos between 0 and 11 and grade between 0 and 100
+   where ref=any(refs) and id=sid and cardinality(scores)=pos and pos>=0 and pos<jsonb_array_length(questions) and grade between 0 and 100
    returning * into item;
    if not found then return null; end if;
  end if;
