@@ -258,7 +258,7 @@ export function Prices({
     <section id="precos" className="pd-wrap">
       <span className="pd-tag">PREÇOS</span>
       <h2>Pagamento único, sem assinatura</h2>
-      <p>Para comprar, entre com uma conta gratuita. Confira o valor e as formas de pagamento disponíveis no Mercado Pago antes de confirmar. Nunca envie dinheiro para uma chave pessoal.</p>
+      <p>Para comprar, entre com uma conta gratuita. No Mercado Pago, escolha entre Pix, cartão de crédito ou pré-pago e boleto bancário. Confira o valor antes de confirmar. Nunca envie dinheiro para uma chave pessoal.</p>
       <p><a href="/seguranca">Segurança do pagamento</a> · <a href="/contato">Atendimento do ProntoDoc</a> · <a href="/termos#condicoes">Validade e limites</a> · <a href="/termos#reembolso">Cancelamento e reembolso</a></p>
       <div className="pd-offers">
         {card("free")}
