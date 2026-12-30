@@ -15,18 +15,29 @@ export default function Cloud({
   const [id, user] = useState("");
   const [email, set] = useState("");
   const [msg, tell] = useState("");
-  const [options, configure] = useState({ email: false, google: false, previewOnly: false });
+  const [options, configure] = useState<{email:boolean;google:boolean;previewOnly?:boolean} | null>(null);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (!db) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    let mounted = true;
+    fetch("/api/account-options", {cache:"no-store", signal:controller.signal})
+      .then(async r => {
+        if (!r.ok) throw Error();
+        const result = await r.json();
+        if (mounted) configure({email:result.email===true,google:result.google===true,previewOnly:result.previewOnly===true});
+      })
+      .catch(() => { if (mounted) configure({email:false,google:false}); })
+      .finally(() => clearTimeout(timer));
+    return () => { mounted=false; clearTimeout(timer); controller.abort(); };
+  }, [attempt]);
   const [busy, wait] = useState(false);
   const [pending, ask] = useState<"upload" | "restore" | null>(null);
   const owner = useRef("");
   const running = useRef(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (db)
-      fetch("/api/account-options")
-        .then((r) => r.json())
-        .then(configure)
-        .catch(() => tell("Conexão indisponível."));
     const sub = db?.auth.onAuthStateChange((_, s) => {
       const next = s?.user.id || "";
       if (owner.current !== next) {
@@ -133,10 +144,6 @@ export default function Cloud({
   }
   return (
     <div className="pd-stack">
-      <p>
-        As versões salvas, candidaturas e notas só são transferidas ao solicitar
-        uma cópia. Ao sair, os arquivos locais permanecem.
-      </p>
       {id ? (
         pending ? (
           <section
@@ -208,7 +215,9 @@ export default function Cloud({
             </button>
           </div>
         )
-      ) : needsStableLogin(location.origin, options.previewOnly) ? (
+      ) : !options ? (
+        <p role="status">Verificando as opções de entrada…</p>
+      ) : needsStableLogin(location.origin, !!options.previewOnly) ? (
         <>
           <p>Para entrar na conta, use a prévia estável. O rascunho local fica nesta aba.</p>
           <a className="secondary-button" href={stablePreview + "/?conta=1#documentos"}
@@ -219,15 +228,33 @@ export default function Cloud({
       ) : (
         <>
           {!options.email && !options.google && (
-            <p>
-              Login indisponível no momento. Seus documentos locais continuam
-              disponíveis.
-            </p>
+            <div>
+              <p role="alert">Não foi possível carregar as opções de entrada. Seus documentos locais continuam disponíveis.</p>
+              <button type="button" className="secondary-button" onClick={() => {configure(null);retry(n=>n+1)}}>Tentar novamente</button>
+            </div>
+          )}
+          {options.google && (
+            <button
+              className="secondary-button"
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                try {
+                  const {error} = await db.auth.signInWithOAuth({provider:"google", options:{redirectTo}});
+                  if (error) throw error;
+                } catch { tell("Não foi possível abrir o Google. Tente novamente ou use o e-mail, se disponível."); }
+                finally { wait(false); }
+              }}
+            >
+              Entrar com Google
+            </button>
           )}
           {options.email && (
             <>
-              {" "}
+              <label htmlFor="pd-login-email">E-mail da conta</label>
               <input
+                id="pd-login-email"
+                autoComplete="email"
                 type="email"
                 aria-label="E-mail da conta"
                 value={email}
@@ -246,8 +273,10 @@ export default function Cloud({
                     tell(
                       error
                         ? "Não foi possível entrar."
-                        : "Confira seu e-mail neste navegador.",
+                        : "Abra o link recebido por e-mail neste mesmo navegador. Se escolheu um plano, confira o valor ao voltar.",
                     );
+                  } catch {
+                    tell("Não foi possível enviar o link. Confira sua conexão e tente novamente.");
                   } finally {
                     wait(false);
                   }
@@ -257,21 +286,12 @@ export default function Cloud({
               </button>
             </>
           )}
-          {options.google && (
-            <button
-              className="secondary-button"
-              onClick={() =>
-                db.auth.signInWithOAuth({
-                  provider: "google",
-                  options: { redirectTo },
-                })
-              }
-            >
-              Entrar com Google
-            </button>
-          )}
         </>
       )}
+      <p>
+        A nuvem é manual. “Salvar na nuvem” copia o histórico de versões salvas, candidaturas e notas.
+        Não inclui o rascunho, fotos ou as três cópias editáveis. Sair não apaga os dados deste navegador.
+      </p>
       <span
         role="status"
         aria-live="polite"

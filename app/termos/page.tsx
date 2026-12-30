@@ -13,7 +13,7 @@ export default function TermsPage() {
     <InstitutionalPage
       eyebrow="Condições de uso"
       title="Termos de uso do ProntoDoc"
-      intro="Ao utilizar o site, o usuário concorda com estas condições. Última revisão: 24 de julho de 2026."
+      intro="Ao utilizar o site, o usuário concorda com estas condições. Última revisão: 29 de dezembro de 2026."
     >
       <section>
         <h2>Finalidade do serviço</h2>
@@ -27,6 +27,17 @@ export default function TermsPage() {
       <section>
         <h2>Conteúdo e avaliações automáticas</h2>
         <p>Pontuações de alinhamento e entrevista são estimativas educativas baseadas no texto informado. Elas não reproduzem necessariamente critérios de empresas, plataformas ou recrutadores.</p>
+      </section>
+      <section id="condicoes">
+        <h2>Condições comerciais</h2>
+        <p>O pagamento é único, sem renovação automática. Compras válidas não têm prazo fixo de expiração enquanto o serviço existir. Os direitos de compras anteriores são preservados.</p>
+        <p>O plano 3 versões e os planos Kit Candidatura, Carreira Completa e Jornada incluem três espaços simultâneos reutilizáveis neste navegador. No Kit Candidatura, na Carreira Completa e na Jornada, você pode gerar novamente cartas e mensagens para cada candidatura.</p>
+        <p>Cada conta gratuita tem direito a um único simulado de 3 perguntas. A Entrevista Completa e a Carreira Completa incluem 1 simulado de 20 perguntas cada. A Jornada inclui 3 simulados de 20 perguntas cada.</p>
+        <p>Você pode retomar o mesmo simulado até concluí-lo. Cada simulado completo consome uma sessão. Retomar não consome outra sessão.</p>
+      </section>
+      <section id="reembolso">
+        <h2>Cancelamento e reembolso</h2>
+        <p>Para solicitar cancelamento ou reembolso, entre em contato pelo e-mail <a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>, informando o plano adquirido, o e-mail da compra e o número da operação. Não envie senhas, códigos ou dados do cartão. As solicitações serão analisadas conforme a legislação aplicável, incluindo o direito de arrependimento quando cabível. Quando devido, o estorno será solicitado pelo Mercado Pago.</p>
       </section>
       <section>
         <h2>Produtos pagos</h2>

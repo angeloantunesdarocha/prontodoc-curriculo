@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/entrevista" },
   openGraph: {
     title: "Simulador de entrevista de emprego por voz",
-    description: "Responda três perguntas grátis, fale ou digite e receba orientações para melhorar a clareza.",
+    description: "Com uma conta gratuita, responda três perguntas, fale ou digite e receba orientações para melhorar a clareza.",
     url: `${SITE_URL}/entrevista`,
     type: "website",
     locale: "pt_BR",
@@ -25,7 +25,7 @@ const applicationJsonLd = {
   applicationCategory: "EducationalApplication",
   operatingSystem: "Web",
   inLanguage: "pt-BR",
-  description: "Simulador de entrevista de emprego por voz ou texto, com três perguntas gratuitas e avaliação educativa.",
+  description: "Simulador de entrevista de emprego por voz ou texto, com um simulado grátis de três perguntas por conta e avaliação educativa.",
   author: { "@id": `${SITE_URL}/#organization` },
   offers: [
     { "@type": "Offer", price: "0", priceCurrency: "BRL", name: "Treino grátis" },

@@ -505,3 +505,23 @@ body:has(.pd-zoom[open]) {
 .pd-sample-view .pd-reading img { width:max(125%,900px); }
 body:has(.pd-sample-view[open]) { overflow:hidden; }
 @media(max-width:800px){ .pd-grid.pd-samples { grid-template-columns:minmax(0,1fr); gap:20px; } }
+
+#pd-account,.pd-intent { padding:16px; border-radius:14px; background:#f1f6ff; min-width:0; }
+#pd-account { scroll-margin:20px; border:1px solid #b8cde9; }
+#pd-account:focus { outline:3px solid #1751aa; }
+.pd-intent { display:grid; gap:10px; background:white; }
+#pd-account button,.pd-toast button { min-height:44px; min-width:44px; white-space:normal; }
+#pd-account button { padding:10px 14px; }
+.pd-toast { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.pd-toast button { color:white; background:transparent; font-size:22px; }
+#precos p a,#documentos a { text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:760px) {
+  .interview-hero .voice-orb-button { display:none; }
+  .interview-workspace .instant-start-button small { font-size:14px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html:focus-within,html { scroll-behavior:auto !important; }
+  .voice-orb,.voice-orb *,.pd-wrap button { animation:none !important; transition:none !important; }
+}
+.interview-workspace .instant-start-button { background:#0849be; }
+.interview-workspace .instant-start-button small { color:white; }

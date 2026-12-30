@@ -3,6 +3,7 @@ import { resumeAccess } from "../lib/radar-access";
 import { Radar } from "./radar";
 import type { Changes } from "../lib/radar";
 import Link from "next/link";
+import { rememberPlan } from "./purchase-intent";
 import { accountFetch, db } from "./account";
 
 import {
@@ -1147,7 +1148,12 @@ export default function Home() {
 
       const data = await response.json();
 
-      if (response.status === 401) window.dispatchEvent(new Event("pd-login"));
+      if (response.status === 401) {
+        rememberPlan(plan);
+        window.dispatchEvent(new CustomEvent("pd-login",{detail:plan}));
+        setCheckoutLoading(null);
+        return;
+      }
       if (data.error) {
         setNotice(data.error);
         setCheckoutLoading(null);
@@ -1155,6 +1161,7 @@ export default function Home() {
       }
       if (data.checkoutUrl) {
         // Redireciona diretamente para o checkout do Mercado Pago
+        rememberPlan(null);
         window.location.href = data.checkoutUrl;
       } else {
         throw new Error("URL de checkout não disponível");
@@ -1233,13 +1240,10 @@ export default function Home() {
         model={model}
       />
       {notice && (
-        <button
-          className="pd-toast"
-          role="status"
-          onClick={() => setNotice("")}
-        >
-          {notice} ×
-        </button>
+        <div className="pd-toast">
+          <span role="status">{notice}</span>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setNotice("")}>×</button>
+        </div>
       )}
       <section
         className={`builder section ${editing ? "is-open" : ""}`}
@@ -1288,7 +1292,7 @@ export default function Home() {
                   ))}
                 </select>
               </label>
-              {!clean && <small>Grátis · Profissional com marca em todas as páginas. Outros modelos nos planos de currículo pagos.</small>}
+              {!clean && <small>Grátis · Profissional com marca em todas as páginas. Os planos de currículo a partir de R$ 4,90 liberam os oito modelos sem marca.</small>}
               <a href="#modelos">Comparar os oito modelos</a>
               <small>
                 O idioma altera os títulos e o rodapé. O texto preenchido
@@ -1966,6 +1970,8 @@ export default function Home() {
       <Workspace
         active={active}
         purchaseStatus={purchaseStatus}
+        buy={startCheckout}
+        busy={!!checkoutLoading}
         resume={displayedResume}
         restore={restore}
         kit={kit}
@@ -2134,7 +2140,7 @@ export default function Home() {
         <details>
           <summary>Preciso criar uma conta?</summary>
           <p>
-            Você pode criar o currículo gratuito sem conta. Para comprar ou recuperar um produto, entre em Conta e nuvem.
+            O PDF grátis com marca e o Radar dispensam cadastro. Para iniciar ou retomar o simulado, comprar ou recuperar compras, entre com uma conta gratuita em Conta e nuvem.
           </p>
         </details>
         <details>
@@ -2154,16 +2160,13 @@ export default function Home() {
         <details>
           <summary>Quando recebo minha compra?</summary>
           <p>
-            Com o pagamento aprovado pelo Mercado Pago, você volta ao ProntoDoc
-            e os recursos do plano são liberados automaticamente neste aparelho.
+            Após a confirmação do pagamento, entre com a mesma conta usada na compra e abra <a href="#documentos" onClick={() => window.dispatchEvent(new Event("pd-login"))}>Meus documentos</a> → Minhas compras, inclusive em outro aparelho. Se a compra não aparecer, <a href="/contato">fale com o suporte</a> antes de pagar de novo.
           </p>
         </details>
         <details>
           <summary>Posso treinar uma entrevista?</summary>
           <p>
-            Sim. A Entrevista ProntoDoc oferece três perguntas grátis e planos
-            com 20 perguntas por simulado completo, análise das respostas e preparação direcionada
-            à vaga.
+            Cada conta tem um simulado gratuito de três perguntas. Novas compras da Entrevista Completa ou Carreira Completa incluem um simulado de 20 perguntas. A Jornada inclui três. Você pode retomar o treino em andamento. Concluído o treino, outro usa uma nova sessão disponível. Compras anteriores mantêm os direitos originais.
           </p>
         </details>
         <details>
