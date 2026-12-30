@@ -1,5 +1,6 @@
 "use client";
 import { SITE_EMAIL } from "../site";
+import { rememberPlan } from "../purchase-intent";
 import { accountFetch } from "../account";
 
 import Link from "next/link";
@@ -594,6 +595,11 @@ export default function InterviewSimulator() {
         checkoutUrl?: string;
         error?: string;
       };
+      if (response.status === 401) {
+        rememberPlan(plan);
+        window.location.assign("/?conta=1#documentos");
+        return;
+      }
       if (!response.ok || !result.checkoutUrl)
         throw new Error(result.error || "Pagamento indisponível.");
       window.location.assign(result.checkoutUrl);
@@ -642,20 +648,20 @@ export default function InterviewSimulator() {
           <div className="trust-row">
             <span>✓ Voz do navegador</span>
             <span>✓ Funciona no Android</span>
-            <span>✓ Sua resposta de áudio não é enviada</span>
+            <span>✓ Responda por voz ou texto</span>
           </div>
         </div>
         {!started && !premium && (
           <button
             className="voice-orb voice-orb-button"
             onClick={startInterview}
-            aria-label="Começar teste gratuito com três perguntas"
+            aria-label="Começar teste grátis com três perguntas por conta"
           >
             <span className="voice-orb-icon" aria-hidden="true">
               🎤
             </span>
             <strong>Começar teste grátis</strong>
-            <small>Um treino de 3 perguntas por conta. Você pode retomar.</small>
+            <small>Entre com uma conta gratuita. Um treino de 3 perguntas.</small>
             <i aria-hidden="true" />
             <i aria-hidden="true" />
             <i aria-hidden="true" />
@@ -1074,7 +1080,7 @@ export default function InterviewSimulator() {
               id: "",
               name: "Treino grátis",
               price: "R$ 0",
-              text: "Um simulado de 3 perguntas e diagnóstico básico",
+              text: "Um simulado de 3 perguntas por conta gratuita e diagnóstico básico",
               button: "Começar agora",
             },
             {
@@ -1173,13 +1179,7 @@ export default function InterviewSimulator() {
           </p>
         </details>
       </section>
-      {!started && (
-        <button className="mobile-start-bar" onClick={startInterview}>
-          <span aria-hidden="true">🎤</span>
-          <strong>{premium?"Continuar entrevista":"Começar entrevista grátis"}</strong>
-          <small>{premium?"20 perguntas":"3 perguntas • 2 min"}</small>
-        </button>
-      )}
+
     </main>
   );
 }

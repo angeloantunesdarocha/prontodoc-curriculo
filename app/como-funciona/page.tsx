@@ -29,11 +29,11 @@ export default function HowItWorksPage() {
       </section>
       <section>
         <h2>4. Revise e salve em PDF</h2>
-        <p>Confira telefone, e-mail, datas, cargos e ortografia. Abra o PDF depois de salvar para verificar se nada ficou cortado.</p>
+        <p>O PDF Profissional grátis tem marca-d’água e dispensa cadastro. Confira telefone, e-mail, datas, cargos e ortografia. Abra o PDF depois de salvar para verificar se nada ficou cortado.</p>
       </section>
       <section>
         <h2>5. Treine a entrevista</h2>
-        <p>O simulador começa imediatamente com três perguntas gratuitas. Você pode personalizar o cargo e colar a vaga quando desejar. As respostas podem ser faladas ou digitadas.</p>
+        <p>Entre com uma conta gratuita para iniciar ou retomar um único simulado de três perguntas. Você pode personalizar o cargo e colar a vaga quando desejar. As respostas podem ser faladas ou digitadas.</p>
       </section>
       <aside className="question-box">
         <h2>O que o ProntoDoc não faz</h2>

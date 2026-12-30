@@ -19,7 +19,7 @@ export function Landing({
   model: number;
 }) {
   const sampleDialog = useRef<HTMLDialogElement>(null);
-  const [sample, setSample] = useState(0);
+  const [sample, setSample] = useState<number | null>(null);
   const [zoom, setZoom] = useState(false);
   const [role, setRole] = useState("Assistente administrativo");
   return (
@@ -58,7 +58,7 @@ export function Landing({
               Treinar uma entrevista
             </a>
           </div>
-          <small>Sem cadastro ou cartão. PDF grátis com marca-d’água.</small>
+          <small>Crie e baixe o PDF grátis com marca-d’água sem cadastro ou cartão. Para treinar ou comprar, entre com uma conta gratuita.</small>
         </div>
         <div className="pd-stage">
           <div className="pd-paper" style={{ borderColor: models[model][1] }}>
@@ -85,7 +85,7 @@ export function Landing({
         <span className="pd-tag">01 / MODELOS</span>
         <h2>Escolha como se apresentar</h2>
         <p>
-          Troque o modelo a qualquer momento. Seus dados continuam no editor.
+          O Profissional é grátis com marca-d’água. Do PDF Profissional de R$ 4,90 à Jornada, todos os planos de currículo liberam os oito modelos sem marca. A entrevista avulsa não inclui modelos pagos.
         </p>
         <div className="pd-grid pd-samples">
           {models.map(([name, , desc], i) => (
@@ -119,7 +119,8 @@ export function Landing({
             </div>
           ))}
         </div>
-        <dialog className="pd-sample-view" ref={sampleDialog} aria-labelledby="pd-sample-title">
+        <dialog className="pd-sample-view" ref={sampleDialog} onClose={()=>setSample(null)} aria-labelledby="pd-sample-title">
+          {sample !== null && <>
           <header>
             <strong id="pd-sample-title">{models[sample][0]}</strong>
             <button type="button" aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>
@@ -131,6 +132,7 @@ export function Landing({
             <Image unoptimized src={`/modelos/cv-${sample}.svg`} width={595} height={842}
               alt={`Currículo fictício de Ana Martins, modelo ${models[sample][0]}`} />
           </div>
+          </>}
         </dialog>
       </section>
     </>
@@ -238,11 +240,12 @@ export function Prices({
       </b>
       <p>
         {id === "free"
-          ? "Radar, PDF Profissional com marca-d’água e um simulado de três perguntas."
+          ? "Radar e PDF Profissional com marca sem cadastro. Com conta gratuita, um único simulado de três perguntas."
           : plans[id].description}
       </p>
       <button
         className={busy === id ? "primary-button" : "secondary-button"}
+        aria-label={id === "free" ? undefined : "Escolher plano "+plans[id].title.split(" — ")[1]}
         aria-busy={busy === id}
         disabled={busy !== null}
         onClick={() => (id === "free" ? start() : buy(id))}
@@ -255,6 +258,8 @@ export function Prices({
     <section id="precos" className="pd-wrap">
       <span className="pd-tag">PREÇOS</span>
       <h2>Pagamento único, sem assinatura</h2>
+      <p>Para comprar, entre com uma conta gratuita. Confira o valor e as formas de pagamento disponíveis no Mercado Pago antes de confirmar. Se escolher Pix, use apenas o código do Mercado Pago. Nunca envie dinheiro para uma chave pessoal.</p>
+      <p><a href="/seguranca">Segurança do pagamento</a> · <a href="/contato">Atendimento do ProntoDoc</a> · <a href="/termos">Termos de uso</a></p>
       <div className="pd-offers">
         {card("free")}
         {card("pdf")}

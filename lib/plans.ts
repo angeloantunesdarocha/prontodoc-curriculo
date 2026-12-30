@@ -7,7 +7,7 @@ export const plans = {
     id: "pdf",
     title: "ProntoDoc — PDF Profissional",
     description:
-      "Edite e baixe seu currículo profissional em PDF sem marca-d’água.",
+      "Edite e baixe seu PDF sem marca nos oito modelos. As três cópias independentes começam no plano seguinte.",
     amount: 4.9,
     fallbackUrl: "https://mpago.la/1A5QAR6",
   },
@@ -15,14 +15,14 @@ export const plans = {
     id: "versions",
     title: "ProntoDoc — 3 versões do currículo",
     description:
-      "Três currículos independentes para vagas diferentes. Edite, salve neste aparelho e baixe cada PDF sem marca.",
+      "Três espaços editáveis neste navegador para vagas diferentes. Oito modelos e PDFs sem marca. Salve o PDF antes de substituir uma versão.",
     amount: 9.9,
     fallbackUrl: "https://mpago.la/1uaXJCr",
   },
   kit: {
     id: "kit",
     title: "ProntoDoc — Kit Candidatura",
-    description: "Três versões sem marca, carta de apresentação e mensagens para e-mail e WhatsApp por candidatura.",
+    description: "Três versões nos oito modelos sem marca, carta e mensagens de e-mail e WhatsApp geradas a partir da versão selecionada.",
     amount: 14.9,
     fallbackUrl: "https://mpago.la/2kUdyqW",
   },

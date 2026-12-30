@@ -2,6 +2,7 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 import type { Resume } from "../lib/career";
 import { plans, isPlanId } from "../lib/plans";
+import { readPlan, rememberPlan } from "./purchase-intent";
 import { SITE_EMAIL } from "./site";
 import { documentPDF } from "./files";
 const Cloud = lazy(() => import("./Cloud"));
@@ -10,7 +11,7 @@ type Job = { name: string; stage: string; date: string };
 type History = { date: string; score: number; role: string };
 export type Store = { docs: Snapshot[]; jobs: Job[]; history: History[] };
 export default function Workspace({
-  active,
+  active, buy, busy,
   purchaseStatus,
   resume,
   restore,
@@ -19,6 +20,8 @@ export default function Workspace({
   kit,
 }: {
   active: (keyof typeof plans)[];
+  buy: (plan:keyof typeof plans)=>void;
+  busy: boolean;
   purchaseStatus: "loading" | "guest" | "ready" | "error";
   resume: Resume;
   restore: (r: Resume) => void;
@@ -31,11 +34,17 @@ export default function Workspace({
   const [job, change] = useState("");
   const [note, tell] = useState("");
   const [pendingVersion, setPendingVersion] = useState<Snapshot | null>(null);
+  const [selected, select] = useState<keyof typeof plans | null>(null);
   const [open, show] = useState(false);
   useEffect(() => {
-    const login = () => {
+    const login = (event:Event) => {
+      select(event instanceof CustomEvent && isPlanId(event.detail) ? event.detail : null);
       show(true);
-      document.getElementById("documentos")?.scrollIntoView();
+      requestAnimationFrame(() => {
+        const panel=document.getElementById("pd-account");
+        panel?.focus({preventScroll:true});
+        panel?.scrollIntoView({block:"start"});
+      });
     };
     window.addEventListener("pd-login", login);
     return () => window.removeEventListener("pd-login", login);
@@ -43,8 +52,13 @@ export default function Workspace({
   useEffect(() => {
     const timer = setTimeout(() => {
       if (new URLSearchParams(location.search).has("conta")) {
+        select(readPlan());
         show(true);
-        document.getElementById("documentos")?.scrollIntoView();
+        requestAnimationFrame(() => {
+        const panel=document.getElementById("pd-account");
+        panel?.focus({preventScroll:true});
+        panel?.scrollIntoView({block:"start"});
+      });
       }
       try {
         set({
@@ -110,9 +124,9 @@ export default function Workspace({
       <span className="pd-tag">02 / ÁREA DO CANDIDATO</span>
       <h2>Meus documentos</h2>
       <p>
-        O rascunho fica neste navegador. Salve uma versão antes de trocar de
-        vaga. Limpar os dados do navegador apaga o histórico local.
+        O rascunho, as três cópias editáveis e o histórico de evolução ficam neste navegador. Limpar os dados do site apaga os arquivos locais. Baixe os PDFs antes de trocar de aparelho.
       </p>
+      <p>Para recuperar compras, entre com a mesma conta e abra Minhas compras. O progresso do simulado fica na conta. As respostas detalhadas ficam na aba do treino.</p>
       <div className="pd-actions">
         <button
           className="primary-button"
@@ -130,14 +144,24 @@ export default function Workspace({
         >
           Salvar versão
         </button>
-        <button className="secondary-button" onClick={() => show(!open)}>
+        <button className="secondary-button" aria-expanded={open} onClick={() => show(!open)}>
           Conta e nuvem
         </button>
       </div>
       {open && (
-        <Suspense fallback="Abrindo…">
-          <Cloud data={data} save={save} />
-        </Suspense>
+        <div id="pd-account" tabIndex={-1} className="pd-stack" role="region" aria-label="Conta e nuvem">
+          {selected && <section className="pd-intent">
+            <strong>{plans[selected].title.split(" — ")[1]} · {plans[selected].amount.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong>
+            {purchaseStatus==="ready" ? active.includes(selected) ?
+              <p>Esta compra já está liberada. Confira Minhas compras antes de comprar de novo.</p> :
+              <button className="primary-button" disabled={busy} onClick={()=>buy(selected)}>{busy?"Abrindo…":"Continuar no Mercado Pago"}</button>
+              : <p role="status">{purchaseStatus==="loading"?"Verificando sua conta…":purchaseStatus==="error"?"Não foi possível conferir suas compras. Recarregue antes de continuar.":"Entre com sua conta gratuita para continuar a compra. Você só paga no Mercado Pago."}</p>}
+            <button className="secondary-button" disabled={busy} onClick={()=>{select(null);rememberPlan(null);location.hash="precos"}}>Voltar aos planos</button>
+          </section>}
+          <Suspense fallback="Abrindo…">
+            <Cloud data={data} save={save} />
+          </Suspense>
+        </div>
       )}
       <p role="status">{note}</p>
       {data.docs.map((d, i) => (
